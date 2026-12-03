@@ -14,7 +14,8 @@ import tempfile
 
 from paramiko import HostKeys, SSHException
 
-from switch_ops import Problem, hostname_of, vlan_config
+from switch_ops import Problem, vlan_config
+from lab.campus.private_state import state_root
 from . import ios
 
 
@@ -51,24 +52,12 @@ def private_dir(path, *, create=False):
         raise ArchiveError("permissao", "O catálogo precisa de diretórios privados do usuário com modo 0700.")
 
 
-def state_directory():
-    path = Path(os.environ.get("CAMPUS_STATE_DIR", str(Path.home()/".local/state/ml-campus")))
-    if os.name != "posix" or not path.is_absolute() or path != path.resolve() or path == Path("/"):
-        raise ArchiveError("permissao", "Defina uma pasta absoluta no filesystem local privado do Linux.")
-    # Em WSL, permissões do DrvFS/9p podem ser sintetizadas, inclusive em bind mounts.
-    mount = None
-    for entry in Path("/proc/self/mountinfo").read_text().splitlines():
-        fields, kind = entry.split(" - ", 1)
-        point = Path(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), fields.split()[4]))
-        if path.is_relative_to(point) and (mount is None or len(point.parts) >= mount[0]):
-            mount = len(point.parts), kind.split()[0]
-    if mount is None or mount[1] not in {"ext2","ext3","ext4","xfs","btrfs","tmpfs","overlay","zfs","f2fs"}:
-        raise ArchiveError("permissao", "Use o filesystem local do Linux para armazenar as configurações.")
-    if path.parts[1] in {"mnt","media","proc","sys","dev"} or any((p/".git").exists() for p in (path,*path.parents)):
-        raise ArchiveError("permissao", "Escolha um diretório privado fora de repositórios e discos compartilhados.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    private_dir(path, create=True)
-    return path
+def state_directory(root=None):
+    path = Path(root or os.environ.get("CAMPUS_STATE_DIR", str(Path.home()/".local/state/ml-campus")))
+    try:
+        return state_root(path)
+    except (ValueError, OSError, RuntimeError):
+        raise ArchiveError("permissao", "Confira o proprietário, modo 0700 e filesystem Linux do diretório privado.") from None
 
 
 def identity(target, observation):
@@ -105,8 +94,8 @@ def identity(target, observation):
             "serial":serial, "evidence_type":kind}
 
 
-def archive_folder(identity_fields):
-    base = state_directory()/"backups"
+def archive_folder(identity_fields, root=None):
+    base = state_directory(root)/"backups"
     private_dir(base, create=True)
     area = base/identity_fields["evidence_type"]
     private_dir(area, create=True)
@@ -170,13 +159,13 @@ def data_from(response, source):
     if response.get("source") != source:
         raise ArchiveError("fonte", "O datastore lido diverge do solicitado.")
     content = response["content"]
-    hostname = hostname_of(content)
+    hostname = ios.configuration_hostname(content)
     if hostname != response["hostname"] or not re.fullmatch(r"[A-Za-z0-9_.-]{1,63}",hostname):
         raise ArchiveError("identidade", "O hostname da configuração difere da identificação do datastore.")
     table = response.get("operational_vlans")
     if "operational_vlans" not in response and source == "running":
         table = response.get("vlans")
-    return content.encode("utf-8"), active_vlans(table)
+    return content.encode("utf-8", "surrogateescape"), active_vlans(table)
 
 
 def open_copy(folder, sid, device):
@@ -184,8 +173,10 @@ def open_copy(folder, sid, device):
     private_dir(directory)
     meta_raw = read_private(directory/"metadata.json")
     meta = json.loads(meta_raw)
-    if digest(meta_raw)[:32] != sid or meta["identity"] != device or set(meta) != {
-            "identity","source","hostname","created_at","sha256","bytes","vlan_sha256"}:
+    required = {"identity","source","hostname","created_at","sha256","bytes","vlan_sha256"}
+    if (digest(meta_raw)[:32] != sid or meta.get("identity") != device
+            or set(meta) not in (required, required | {"independently_verified"})
+            or ("independently_verified" in meta and meta["independently_verified"] is not True)):
         raise ArchiveError("integridade", "O catálogo não confirma os metadados da cópia.")
     source_check(meta["source"])
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,63}",meta["hostname"]):
@@ -193,13 +184,14 @@ def open_copy(folder, sid, device):
     raw = read_private(directory/config_name(meta))
     table_raw = read_private(directory/"vlans-ativas.json")
     if (digest(raw) != meta["sha256"] or len(raw) != meta["bytes"]
-            or digest(table_raw) != meta["vlan_sha256"] or hostname_of(raw.decode()) != meta["hostname"]):
+            or digest(table_raw) != meta["vlan_sha256"] or ios.configuration_hostname(raw.decode("utf-8", "surrogateescape")) != meta["hostname"]):
         raise ArchiveError("integridade","O conteúdo ou a tabela VLAN diverge da cópia catalogada.")
     table = active_vlans(json.loads(table_raw))
     public = {k:v for k,v in meta.items() if k != "identity"}
+    public.setdefault("independently_verified", False)
     public.update(device, id=sid, identity_scope="serial_observado" if device["serial"] else "endpoint_ssh",
                   vlan_source="show vlan brief" if table is not None else None)
-    return public, raw.decode(), table
+    return public, raw.decode("utf-8", "surrogateescape"), table
 
 
 def capture(target, source="running"):
@@ -209,9 +201,16 @@ def capture(target, source="running"):
     with local_errors():
         device = identity(target,response)
         raw, table = data_from(response,source)
-        folder = archive_folder(device)
+        # Outra conexão, outra CLI, mesma identidade e mesmos bytes. Só então criar a cópia.
+        confirmation = ios.read_source(target, source)
+        if identity(target, confirmation) != device:
+            raise ArchiveError("identidade", "A segunda sessão identificou outro equipamento.")
+        second_raw, second_table = data_from(confirmation, source)
+        if raw != second_raw or table != second_table:
+            raise ArchiveError("instavel", "As leituras independentes divergiram. O histórico anterior foi preservado.")
+        folder = archive_folder(device, target.get("archive_root"))
         table_raw = canonical(table)
-        meta = {"identity":device,"hostname":response["hostname"],"source":source,
+        meta = {"identity":device,"hostname":response["hostname"],"source":source,"independently_verified":True,
                 "created_at":datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
                 "sha256":digest(raw),"bytes":len(raw),"vlan_sha256":digest(table_raw)}
         meta_raw = canonical(meta)
@@ -233,26 +232,41 @@ def capture(target, source="running"):
 ID = re.compile(r"[0-9a-f]{32}")
 
 
+def download(target, backup_id):
+    """Entrega o datastore arquivado daquela identidade, após verificar recibo e bytes."""
+    if not isinstance(backup_id, str) or not ID.fullmatch(backup_id):
+        raise ArchiveError("entrada", "ID da cópia inválido.", 400)
+    observation = ios.read_identity(target)
+    with local_errors():
+        device = identity(target, observation)
+        folder = archive_folder(device, target.get("archive_root"))
+        if not (folder/backup_id).is_dir():
+            raise ArchiveError("identidade", "Cópia indisponível para o equipamento cadastrado.", 404)
+        meta, content, _ = open_copy(folder, backup_id, device)
+        return config_name(meta), content.encode("utf-8", "surrogateescape"), meta
+
+
 def list_backups(target):
     """Reconhece a instância novamente e confere o conteúdo de cada snapshot."""
     response = ios.read_source(target,"running")
     with local_errors():
         device = identity(target,response)
-        folder = archive_folder(device)
+        folder = archive_folder(device, target.get("archive_root"))
         records = [open_copy(folder,p.name,device)[0] for p in folder.iterdir() if ID.fullmatch(p.name)]
         return sorted(records,key=lambda r:r["created_at"],reverse=True)
 
 
 def fields(config, table):
     """Projeção de comandos explícitos; valores livres como segredos e banners ficam privados."""
-    result = {"/config/hostname":hostname_of(config)}
-    for number, name in vlan_config(config).items():
+    result = {"/config/hostname":ios.configuration_hostname(config)}
+    structure = ios.structural_config(config)
+    for number, name in vlan_config(structure).items():
         result[f"/config/vlans/{number}/name"] = name
     for number, name in (table or {}).items():
         result[f"/active/vlans/{number}/name"] = name
     # Apenas campos positivos que o IOS imprimiu. Omissão de uma linha não prova um default operacional.
     port = None
-    for line in config.splitlines():
+    for line in structure.splitlines():
         if not line.startswith(" "):
             match = re.fullmatch(r"interface ([A-Za-z][\w./:-]{0,79})",line)
             port = match[1] if match else None
@@ -286,7 +300,7 @@ def compare_backup(target, backup_id):
     live = ios.read_source(target,"running")
     with local_errors():
         device = identity(target,live)
-        folder = archive_folder(device)
+        folder = archive_folder(device, target.get("archive_root"))
         if not (folder/backup_id).is_dir():
             raise ArchiveError("identidade","A cópia não pertence a este equipamento cadastrado.",404)
         meta, previous, before_table = open_copy(folder,backup_id,device)
@@ -299,7 +313,7 @@ def compare_backup(target, backup_id):
         raw, after_table = data_from(live,source)
         both_tables = before_table is not None and after_table is not None
         expected = fields(previous, before_table if both_tables else None)
-        observed = fields(raw.decode(), after_table if both_tables else None)
+        observed = fields(raw.decode("utf-8", "surrogateescape"), after_table if both_tables else None)
         rows = []
         for key in sorted(expected.keys() | observed.keys()):
             if key not in observed:

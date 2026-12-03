@@ -300,9 +300,10 @@ def startup(conn):
     return raw
 
 
-def persist(conn, state, vlans, changed, details):
+def persist(conn, state, vlans, changed, details, *, read_startup=None):
+    reader = startup if read_startup is None else read_startup
     try:
-        initial = startup(conn)
+        initial = reader(conn)
         durable = vlan_config(initial or "")
         run_vlans = vlan_config(state.config)
         needs_save = (changed or not initial or hostname_of(initial) != state.hostname
@@ -311,8 +312,8 @@ def persist(conn, state, vlans, changed, details):
             acknowledgement = checked(conn.save_config(cmd="write memory"))
             if not re.search(r"(?i)\[OK\]|\bcopied\b", acknowledgement):
                 raise Problem("save", "Retorno inconclusivo de write memory. Confira o startup-config.")
-            details.append("write memory confirmado pelo IOS.")
-            saved = startup(conn)
+            details.append("O comando write memory retornou confirmação pela CLI.")
+            saved = reader(conn)
         else:
             saved = initial
             details.append("Sem gravação de NVRAM. O estado verificável já coincidia.")

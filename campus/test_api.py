@@ -80,6 +80,36 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(1, commands.count("show version"))
         self.assertEqual("LAB-24T", self.a.get(self.core).json["snapshot"]["model_observed"])
 
+
+    def test_catalog_entries_persist_outside_the_automation_scope(self):
+        import json
+        entries = [{"id": f"test-{i}", "name": f"Catálogo de teste {i}", "ip": f"192.0.2.{i}",
+                    "role": "access", "platform": "Teste", "serial_declared": f"TESTE-{i:03}"}
+                   for i in range(1, 57)]
+        path = settings.state_dir() / "catalog.json"
+        path.write_text(json.dumps(entries), encoding="utf-8")
+        path.chmod(0o600)
+        self.assertEqual(56, len(self.a.get("/api/scenario").json["catalog"]))
+        # A leitura independente recupera os dados do diretório privado.
+        from campus import catalog
+        reloaded, error = catalog.load(settings.scenario(fixture=True)["nodes"])
+        self.assertIsNone(error)
+        scenario = self.a.get("/api/scenario").json
+        self.assertEqual(scenario["catalog"], reloaded)
+        self.assertEqual(set(settings.ROLES), {n["id"] for n in scenario["nodes"]})
+        key = reloaded[-1]["id"]
+        with patch.object(settings, "target") as resolve:
+            self.assertEqual(404, self.a.get(f"/api/nodes/{key}").status_code)
+            self.assertEqual(404, self.post(f"/api/nodes/{key}/read", {}).status_code)
+            self.assertEqual(404, self.post(f"/api/nodes/{key}/preview", self.op).status_code)
+            self.assertEqual(404, self.a.get(f"/api/nodes/{key}/backups").status_code)
+            resolve.assert_not_called()
+        path.write_text(json.dumps([dict(entries[0], port=2222)]), encoding="utf-8")
+        broken = self.a.get("/api/scenario").json
+        self.assertFalse(broken["catalog"])
+        self.assertTrue(broken["catalog_error"])
+        self.assertEqual(set(settings.ROLES), {n["id"] for n in broken["nodes"]})
+
     def test_sensitive_read(self):
         for value in ("código errado", False):
             self.assertEqual(403,self.post("/api/unlock",{"code":value}).status_code)
@@ -95,6 +125,19 @@ class PortalTest(unittest.TestCase):
         self.assertEqual("no-store",response.headers["Cache-Control"])
         expected=ios.read(settings.target(settings.scenario()["nodes"][0],fixture=True))
         self.assertEqual(expected["running"],response.json["content"])
+        self.assertEqual((response.json["source"], response.json["prompt"], response.json["simulated"]),
+                         ("show running-config", "CORE-01#", True))
+        self.assertTrue(response.json["observed_at"].endswith("+00:00"))
+        configuration = demo_device.Device.configuration
+
+        def with_invalid_byte(device, source):
+            text = configuration(device, source)
+            return text.replace("version 17.12", "version 17.12\n! byte de teste " + chr(0xdcff))
+
+        with patch.object(demo_device.Device, "configuration", with_invalid_byte):
+            result = self.post(self.core + "/running", {})
+        self.assertEqual(200, result.status_code)
+        self.assertIn("byte de teste <0xFF>", result.json["content"])
 
     def test_one_time_and_scoped_plan(self):
         draft=self.post(self.access+"/preview",self.op)

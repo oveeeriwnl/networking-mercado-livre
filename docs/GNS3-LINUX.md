@@ -138,6 +138,33 @@ Espere HTTP 200 e leituras de ambos os switches via NETCONF. Os identificadores 
 
 O initramfs fornecido tem console. O cliente HTTP incluído exercita o Flask no loopback da APP. Para usar um navegador fora dela, prepare a variante que acrescenta uma interface de acesso exclusiva à APP e encaminha uma porta no loopback do compute. O arquivo-base preserva os seis cabos do mapa. [Acesso opcional pelo navegador](GNS3-NAVEGADOR.md)
 
+## Exportar a topologia para outra banca
+
+O pacote neutro contém um único membro, `project.gns3`. Para reconstruí-lo depois dos testes, rode o bloco a seguir no **Bash de um clone auditado**. Ele lê o JSON versionado diretamente do Git. Os overlays das VMs, o diretório privado da APP e as mídias compiladas ficam no compute. Uma exportação da interface gráfica com discos ou `project-files` pode incluir o estado dos convidados e exige revisão própria.
+
+~~~bash
+python3 - "$HOME/atlas-entrega/Atlas-Linux.gns3project" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import subprocess
+import sys
+from zipfile import ZipFile, ZipInfo
+
+arquivo = Path(sys.argv[1])
+origem = "HEAD:lab/gns3/linux/Atlas-Linux.gns3"
+topologia = subprocess.check_output(["git", "show", origem])
+arquivo.parent.mkdir(parents=True, exist_ok=True)
+with ZipFile(arquivo, "x") as pacote:
+    pacote.writestr(ZipInfo("project.gns3", (2020, 1, 1, 0, 0, 0)), topologia)
+with ZipFile(arquivo) as pacote:
+    assert pacote.namelist() == ["project.gns3"]
+    assert pacote.testzip() is None and pacote.read("project.gns3") == topologia
+print(sha256(arquivo.read_bytes()).hexdigest(), arquivo.name)
+PY
+~~~
+
+Nesta revisão, o SHA-256 do pacote é `273b4b2e159c29ac4a8d4d835bf6584e1851956f927ed394aa2e6c4ebdde4715` ao usar o Python no Linux. Se o arquivo de destino já existir, confira seu conteúdo ou escolha outro diretório. O pacote de entrega inclui também um recibo sanitizado com as contagens de tráfego e os hashes dos backups.
+
 ## Aplicação, dados e recuperação
 
 **APP.** Para configurar os dois switches do projeto pelo Flask, confirme a operação com o argumento explícito abaixo. A verificação sem argumento faz a leitura. O teste usa operações tipadas, compara o observado, testa a persistência no datastore startup e mantém os backups privados no disco da APP.

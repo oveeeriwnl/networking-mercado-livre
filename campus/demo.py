@@ -1,5 +1,6 @@
 """Demonstração explícita, local e persistente. Nenhuma conexão de rede com IOS."""
 from pathlib import Path
+import argparse
 import fcntl
 import json
 import os
@@ -25,7 +26,6 @@ def initialize():
         fcntl.flock(guard, fcntl.LOCK_EX)
         nodes = settings.scenario(fixture=True)["nodes"]
         pins = root / "fixture-known-hosts"
-        password = root / "fixture-password"
         manifest = root / "targets.json"
         def write_once(path, value):
             if path.exists():
@@ -46,17 +46,53 @@ def initialize():
                 key = ECDSAKey.generate()
                 lines.append(f'{node["ip"]} {key.get_name()} {key.get_base64()}')
             write_once(pins, "\n".join(lines) + "\n")
-        write_once(password, secrets.token_urlsafe(32))
-        write_once(manifest, json.dumps({node["id"]: {
-            "username": "demonstracao", "password_file": str(password), "known_hosts": str(pins),
-            "expected_serial": "DEMO-" + node["id"].upper(),
-        } for node in nodes}))
+        if not manifest.exists():
+            profiles = {}
+            for node in nodes:
+                password = root / ("fixture-" + node["id"] + ".password")
+                write_once(password, secrets.token_urlsafe(32))
+                profiles[node["id"]] = {
+                    "username": "demonstracao", "password_file": str(password), "known_hosts": str(pins),
+                    "expected_serial": "DEMO-" + node["id"].upper(),
+                }
+            write_once(manifest, json.dumps(profiles))
         for node in nodes:
             settings.target(node, fixture=True)
     ios._connect = demo_device.connect
 
 
-if __name__ == "__main__":
+def main():
+    from .local_session import LocalSessions, approve
+    from werkzeug.serving import make_server
+
     os.umask(0o077)
+    cli = argparse.ArgumentParser(description=__doc__)
+    group = cli.add_mutually_exclusive_group()
+    group.add_argument("--pareamento-local", action="store_true",
+                       help="permite aprovação pelo terminal apenas para a sessão da demonstração")
+    group.add_argument("--aprovar-sessao", nargs="?", const="", metavar="REFERENCIA",
+                       help="confirma a solicitação vista no seu navegador; sem argumento, pede confirmação local")
+    args = cli.parse_args()
+    if args.aprovar_sessao is not None:
+        os.environ["CAMPUS_STATE_DIR"] = os.environ.get("CAMPUS_FIXTURE_DIR", str(Path.home() / ".local/state/ml-campus-fixture"))
+        try:
+            ok = approve(args.aprovar_sessao or None)
+        except (settings.SetupError, OSError, EOFError) as exc:
+            cli.exit(1, f"{exc}\n")
+        print("Sessão confirmada." if ok else "Aprovação cancelada.")
+        return
     initialize()
-    serve(create_app(fixture=True), 5195)
+    if not args.pareamento_local:
+        serve(create_app(fixture=True), 5195)
+        return
+    local = LocalSessions()
+    app = create_app(fixture=True, local_sessions=local)
+    with make_server("127.0.0.1", int(os.environ.get("CAMPUS_PORT", 5195)), app, threaded=True) as server:
+        local.bind(server.socket)
+        app.config["SESSION_COOKIE_NAME"] = f"ml_campus_demo_{server.server_port}"
+        print(f"Demonstração com pareamento local em http://127.0.0.1:{server.server_port}/", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

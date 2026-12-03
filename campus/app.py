@@ -1,28 +1,62 @@
 """Portal Cisco de um operador local. Inicie com python -m campus.app."""
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hmac
 import os
 import secrets
 import threading
 import time
 
-from flask import Flask, abort, jsonify, render_template, request, session
+from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 
-from . import archive, ios, settings
+from . import archive, catalog, demo_device, ios, settings, sites
 
 PUBLIC_SNAPSHOT = ("hostname", "serial", "interfaces", "vlans", "neighbors", "revision",
-                   "discovery", "switchport_discovery", "platform", "model_observed", "version", "transport", "evidence_type")
+                   "discovery", "switchport_discovery", "platform", "model_observed", "version", "transport", "evidence_type",
+                   "profile", "capabilities", "rpc", "netconf_session_id")
 
 
-def create_app(fixture=False):
+def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=False, bench_sessions=None):
+    if sum(bool(mode) for mode in (fixture, linux, integrated)) > 1:
+        raise settings.SetupError("Escolha apenas um perfil de execução do Atlas.")
+    if integrated and ios._connect is demo_device.connect:
+        raise settings.SetupError("O Site Demo Cisco exige um transporte IOS real.")
+    if bench_sessions is not None and (local_sessions is not None or not (fixture or linux or integrated)):
+        raise settings.SetupError("A banca requer um perfil explícito de laboratório e seu servidor próprio.")
+    if bench_sessions is not None and fixture and ios._connect is not demo_device.connect:
+        raise settings.SetupError("A bancada sintética requer o transporte da fixture.")
+    if local_sessions is not None and (not fixture or ios._connect is not demo_device.connect):
+        raise settings.SetupError("O pareamento é exclusivo da fixture sintética.")
     app = Flask(__name__)
     app.config.update(SECRET_KEY=secrets.token_bytes(32), MAX_CONTENT_LENGTH=32768,
                       TRUSTED_HOSTS=["127.0.0.1", "localhost"], SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_NAME="ml_campus_fixture" if fixture else "ml_campus", SESSION_COOKIE_SAMESITE="Strict")
-    operator = settings.operator_code()
-    spec = settings.scenario(fixture=fixture)
+    if bench_sessions is not None:
+        from .bench_session import install_routes
+        install_routes(app, bench_sessions, start_on_bench=integrated)
+        app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
+        app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+    operator = settings.operator_code() if bench_sessions is None else None
+    linux_ids = frozenset()
+    faults = (ios.IOSFault,)
+    if linux or integrated:
+        from . import linux_driver
+        from noc.model import ProtocolError
+        faults += (ProtocolError,)
+
+        @app.errorhandler(ProtocolError)
+        def netconf_error(exc):
+            return jsonify(error=exc.message, category=exc.status, rpc=exc.rpc,
+                           recovery=exc.recovery), 400 if exc.status == "entrada" else 409
+
+        linux_spec = (linux_driver.scenario() if linux or os.environ.get("CAMPUS_LINUX_MANIFEST")
+                      or os.environ.get("NOC_MANIFEST") else dict(nodes=[], links=[], sites=[]))
+        linux_ids = frozenset(n["id"] for n in linux_spec["nodes"])
+        configured = sites.load(linux_spec)
+        spec = sites.integrated(settings.scenario(), configured) if integrated else configured
+    else:
+        spec = sites.load(settings.scenario(fixture=fixture))
     nodes = {node["id"]: node for node in spec["nodes"]}
     cache = {}
     previews = {}
@@ -36,10 +70,24 @@ def create_app(fixture=False):
             abort(403, description="Este portal aceita apenas o operador em loopback.")
         if request.args:
             abort(400, description="Esta rota não recebe parâmetros na URL.")
+        if bench_sessions is not None:
+            if request.endpoint == "bench_receive":
+                if bench_sessions.document_entry():
+                    return  # Só a rota de recepção de convite; ainda sem autorização.
+                abort(403, description="Entrada restrita ao lançador local.")
+            if not bench_sessions.direct(request):
+                abort(403, description="O acesso da banca exige conexão direta e a origem local exata.")
+            if request.endpoint in ("pair", "unlock"):
+                abort(403, description="Use o atalho ou entre na aplicação.")
+            if request.path.startswith("/api/nodes/") and not bench_sessions.status()["authorized"]:
+                abort(403, description="Entre na aplicação com o atalho Abrir Atlas Banca.")
+        elif (linux or integrated) and request.path.startswith("/api/nodes/"):
+            authorized()
         if request.method == "POST":
             token = session.get("nonce")
             incoming = request.headers.get("X-NOC-Token", "")
-            if (not token or not incoming.isascii() or not hmac.compare_digest(token, incoming)
+            if (request.headers.get("Origin") not in (None, request.host_url.rstrip("/"))
+                    or not token or not incoming.isascii() or not hmac.compare_digest(token, incoming)
                     or request.headers.get("Sec-Fetch-Site") == "cross-site"):
                 abort(403, description="Reabra o portal local para renovar a sessão.")
             if not request.is_json or not isinstance(request.get_json(silent=True), dict):
@@ -79,6 +127,21 @@ def create_app(fixture=False):
             abort(404, description="Equipamento fora do cenário.")
         return nodes[key]
 
+    def backend(key):
+        get_node(key)
+        return (linux_driver, linux_driver) if key in linux_ids else (ios, archive)
+
+    def resolve(node):
+        if node["id"] in linux_ids:
+            target = linux_driver.target(node)
+        elif integrated:
+            root = settings.ios_state_dir()
+            target = settings.target(node, root=root)
+            target["archive_root"] = str(root)
+        else:
+            target = settings.target(node, fixture)
+        return dict(target, site=node.get("site"))
+
     def data_fields(allowed, required=()):
         body = request.get_json()
         if set(body) - set(allowed) or not set(required) <= set(body):
@@ -91,25 +154,57 @@ def create_app(fixture=False):
             abort(400, description="Informe hostname ou até 128 linhas de VLAN.")
         return body
 
+    def local_eligible():
+        return (fixture and local_sessions is not None and ios._connect is demo_device.connect
+                and local_sessions.direct(request))
+
+    def session_status():
+        if bench_sessions is not None:
+            return bench_sessions.status()
+        code_time = max(0, int(session.get("operator_until", 0) - time.time()))
+        eligible = local_eligible()
+        local_time = local_sessions.remaining(session["nonce"]) if eligible and "nonce" in session else 0
+        remaining = max(code_time, local_time)
+        return dict(mode="local" if eligible else "code", authorized=remaining > 0, expires_in=remaining)
+
     def authorized():
-        if session.get("operator_until", 0) <= time.time():
-            abort(403, description="Autorize o acesso com o código privado do operador.")
+        if not session_status()["authorized"]:
+            abort(403, description="Autorize a sessão para acessar esta operação.")
+
+    @app.get("/api/session")
+    def auth_status():
+        return jsonify(session_status())
+
+    @app.post("/api/session/pair")
+    def pair():
+        if not local_eligible():
+            abort(403, description="Pareamento indisponível neste acesso.")
+        data_fields(())
+        return jsonify(local_sessions.request(session["nonce"]))
 
     def public_node(key):
         node = get_node(key)
+        if key in linux_ids:
+            enrollment, declared = "enrolled", node["serial_declared"]
+        elif integrated:
+            enrollment, declared = settings.ios_registration(node)
+        else:
+            enrollment, declared = None, settings.declared_serial(node)
         with state_lock:
             last = cache.get(key, {})
             snap = last.get("snapshot") or {}
             return dict(node, status=last.get("status", "declarado"), observed_at=last.get("observed_at"),
-                        serial=snap.get("serial"), serial_declared=settings.declared_serial(node), observed_hostname=snap.get("hostname"), transport="SSH / Netmiko")
+                        serial=snap.get("serial"), serial_declared=declared, enrollment=enrollment,
+                        observed_hostname=snap.get("hostname"), transport=node.get("transport", "SSH / Netmiko"))
 
     def stamp():
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def record(key, target):
+        driver, _ = backend(key)
         try:
-            state = ios.read(target)
-        except ios.IOSFault:
+            state = driver.read(target)
+        except faults:
             with state_lock:
                 cache[key] = {"snapshot": None, "status": "indisponível", "observed_at": stamp()}
             raise
@@ -124,14 +219,18 @@ def create_app(fixture=False):
 
     @app.get("/")
     def index():
+        if bench_sessions is not None and not bench_sessions.status()["authorized"]:
+            return redirect(url_for("bench_login_page"))
         if "nonce" not in session:
             session["nonce"] = secrets.token_urlsafe(32)
         return render_template("index.html", csrf_token=session["nonce"])
 
     @app.get("/api/scenario")
     def get_scenario():
+        catalog_records, catalog_error = catalog.load(spec["nodes"])
         return jsonify(**{**spec, "nodes": [public_node(k) for k in nodes],
-                          "mode": "fixture" if fixture else "lab"})
+                          "catalog": catalog_records, "catalog_error": catalog_error,
+                          "mode": "integrado" if integrated else "linux" if linux else "fixture" if fixture else "lab"})
 
     @app.get("/api/nodes/<key>")
     def node_details(key):
@@ -160,8 +259,13 @@ def create_app(fixture=False):
     def read_node(key):
         node = get_node(key)
         data_fields(())
-        target = settings.target(node, fixture)
         with device_locks[key]:
+            try:
+                target = resolve(node)
+            except settings.SetupError:
+                with state_lock:
+                    cache.pop(key, None)
+                raise
             snapshot = record(key, target)
         return jsonify(snapshot=snapshot, node=public_node(key))
 
@@ -169,21 +273,22 @@ def create_app(fixture=False):
     def full_running(key):
         authorized()
         data_fields(())
-        target = settings.target(get_node(key), fixture)
+        target = resolve(get_node(key))
         with device_locks[key]:
-            state = ios.read(target)
-            ios.authorized(state["identity"])
-        return jsonify(content=state["running"], hostname=state["hostname"], source="show running-config",
-                       revision=state["revision"])
+            if key in linux_ids:
+                return jsonify(linux_driver.full_running(target))
+            result = ios.console(target, "running")
+        return jsonify(**result, source=result["command"], simulated=fixture)
 
     @app.post("/api/nodes/<key>/validate")
     @app.post("/api/nodes/<key>/preview")
     def preview(key):
         op = desired()
-        target = settings.target(get_node(key), fixture)
+        target = resolve(get_node(key))
+        driver, _ = backend(key)
         with device_locks[key]:
-            plan = ios.prepare(target, op)
-        outward = {k: plan[k] for k in ("revision", "patch", "rows", "hostname", "serial") if k in plan}
+            plan = driver.prepare(target, op)
+        outward = {k: plan[k] for k in ("revision", "patch", "rows", "hostname", "serial", "rpc", "netconf_session_id") if k in plan}
         if request.path.endswith("/preview"):
             token = secrets.token_urlsafe(32)
             with state_lock:
@@ -200,7 +305,7 @@ def create_app(fixture=False):
     @app.post("/api/nodes/<key>/apply")
     def apply(key):
         authorized()
-        target = settings.target(get_node(key), fixture)
+        node = get_node(key)
         payload = data_fields(("token", "save"), ("token", "save"))
         token = payload["token"]
         if not isinstance(token, str) or len(token) > 80 or type(payload["save"]) is not bool:
@@ -210,32 +315,41 @@ def create_app(fixture=False):
             if not plan or plan[0] <= time.monotonic() or plan[1:3] != (session["nonce"], key):
                 abort(409, description="Prévia expirada ou de outra caixa. Releia e gere outra.")
             del previews[token]
+        target = resolve(node)
+        driver, _ = backend(key)
         with device_locks[key]:
             with state_lock:
                 cache.pop(key, None)
-            result = ios.apply(target, plan[3], plan[4], save=payload["save"])
+            result = driver.apply(target, plan[3], plan[4], save=payload["save"])
         return jsonify({k: result[k] for k in ("status", "message", "rows", "patch", "hostname", "serial",
-                                               "revision", "saved", "persistence", "details") if k in result})
+                                               "revision", "saved", "persistence", "details", "rpc", "netconf_session_id", "evidence_type") if k in result})
 
     @app.route("/api/nodes/<key>/backups", methods=["GET", "POST"])
     def backups(key):
-        target = settings.target(get_node(key), fixture)
+        if request.method == "POST":
+            authorized()
+        target = resolve(get_node(key))
+        _, storage = backend(key)
         if request.method == "GET":
-            return jsonify(backups=archive.list_backups(target))
+            return jsonify(backups=storage.list_backups(target))
         fields = data_fields(("source",), ("source",))
         if fields["source"] not in ("running", "startup"):
             abort(400, description="Selecione running ou startup.")
         with device_locks[key]:
-            result = archive.capture(target, fields["source"])
+            result = storage.capture(target, fields["source"])
         return jsonify(backup=result), 201
 
     @app.post("/api/nodes/<key>/compare")
     def compare(key):
-        target = settings.target(get_node(key), fixture)
+        target = resolve(get_node(key))
         fields = data_fields(("backup_id",), ("backup_id",))
+        _, storage = backend(key)
         with device_locks[key]:
-            return jsonify(archive.compare_backup(target, fields["backup_id"]))
+            return jsonify(storage.compare_backup(target, fields["backup_id"]))
 
+    from .inspection import register_routes
+    register_routes(app, backend=backend, resolve=resolve, get_node=get_node, authorized=authorized,
+                    data_fields=data_fields, device_locks=device_locks, is_fixture=fixture)
     return app
 
 

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="noc-token" content="{{ csrf_token }}"><title>Entrada da banca · Atlas Campus</title>
+<link rel="icon" href="{{ url_for('static', filename='atlas-campus.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='campus.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='banca_login.css') }}">
+<script src="{{ url_for('static', filename='banca_login.js') }}" defer></script>
+</head><body data-entry="{{ kind }}" data-start-view="{{ 'bancada' if start_on_bench else 'operacoes' }}">
+<main class="local-entry"><header><img alt="" src="{{ url_for('static', filename='atlas-campus.svg') }}" width="40" height="40"><strong>Atlas Campus</strong><span>Ambiente local</span></header>
+{% if kind == 'login' %}
+<h1>Abra a bancada pelo atalho do Windows</h1>
+<p>Pressione <kbd>Windows</kbd> + <kbd>D</kbd> para ver a Área de Trabalho. Dê dois cliques em <strong>Abrir Atlas Banca</strong>.</p>
+<p>O atalho abre uma janela do Chrome com a sessão autenticada da banca.</p>
+{% if password_configured %}
+<details><summary>Entrar com a senha da aplicação</summary>
+<form id="banca-login"><label for="senha">Senha da aplicação</label>
+<input type="password" id="senha" autocomplete="current-password" maxlength="256" required>
+<button type="submit">Entrar</button></form></details>
+{% endif %}
+{% else %}
+<h1>Abrindo a bancada</h1>
+{% endif %}
+<p id="retorno" role="status" aria-live="polite">{% if kind == 'handoff' %}Validando a entrada pelo atalho…{% endif %}</p>
+</main></body></html>

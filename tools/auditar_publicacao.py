@@ -22,7 +22,7 @@ FONTES = {".py", ".ps1", ".html", ".css", ".md", ".yml", ".js", ".yang"}
 ESPECIAIS = {".gitignore", ".gitattributes", "requirements.txt", "lab/bootstrap.cfg.in", "lab/gns3/bootstrap.cfg.in",
              "noc/requirements.txt", "lab/vpn/Dockerfile", "lab/vpn/libreswan.conf", "lab/vpn/swanctl.conf",
              "lab/vpn/evidencia.txt", "lab/junos/evidencia.txt", "lab/campus/scenario.json",
-             "lab/gns3/linux/Atlas-Linux.gns3", "lab/gns3/linux/init-guest.sh", "lab/gns3/linux/navegador.sh",
+             "lab/gns3/linux/Atlas-Linux.gns3", "lab/gns3/linux/Atlas-Galpao.gns3", "lab/gns3/linux/init-guest.sh", "lab/gns3/linux/navegador.sh",
              "lab/gns3/linux/prova-navegador.json"}
 INDICIOS = {
     "PSK literal em configuração IPsec": r"""(?mi)^\s*(?:secret\s*=|[^#\n]*?:\s*PSK)\s*["']?[a-zA-Z0-9+/=_-]{8,}["']?\s*$""",

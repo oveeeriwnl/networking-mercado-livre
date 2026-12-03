@@ -1,6 +1,8 @@
 """Driver IOS do campus. Os métodos aceitam perfis já resolvidos do manifesto local."""
 import base64
 from contextlib import contextmanager
+from datetime import datetime, timezone
+from ipaddress import IPv4Interface
 import hashlib
 import hmac
 import json
@@ -48,7 +50,7 @@ def validate_target(t):
 
 
 def _connect(target):
-    return sw.connect(dict(device_type="cisco_ios", host=target["ip"], port=22, username=target["username"],
+    return sw.connect(dict(device_type="cisco_ios", host=target["ip"], port=target["port"], username=target["username"],
         password=target["password"], secret=target.get("secret") or "", ssh_strict=True, alt_host_keys=True,
         alt_key_file=str(target["known_hosts"]), system_host_keys=False, use_keys=False, allow_agent=False,
         conn_timeout=8, auth_timeout=10, banner_timeout=12, encoding="utf-8", fast_cli=False, session_log=None))
@@ -97,6 +99,141 @@ def session(t):
             lock.release()
 
 
+def cli_prompt(cli):
+    try:
+        prompt = cli.find_prompt().strip()
+    except Exception as exc:
+        if isinstance(exc, TimeoutError) or type(exc).__name__ == "ReadTimeout":
+            raise IOSFault("timeout", "Tempo esgotado na identificação do prompt EXEC.") from None
+        raise IOSFault("conexao", "O canal não confirmou um prompt de inspeção.") from None
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,96}#", prompt):
+        raise IOSFault("prompt", "O canal não confirmou um prompt EXEC privilegiado reconhecível.")
+    return prompt
+
+
+def framed(cli, command, *, config=False):
+    """Remove somente a moldura do terminal. Mantém cabeçalhos e linhas da saída."""
+    prompt = cli_prompt(cli)
+    boundary = r"(?m)^" + re.escape(prompt) + r"[ \t]*\Z"
+
+    def receive(cmd, timeout):
+        deadline = time.monotonic() + timeout
+        try:
+            text = cli.send_command(cmd, expect_string=boundary, read_timeout=timeout,
+                                    strip_prompt=False, strip_command=False, cmd_verify=True)
+        except Exception as exc:
+            if isinstance(exc, TimeoutError) or type(exc).__name__ == "ReadTimeout":
+                raise IOSFault("timeout", "Tempo esgotado antes da confirmação do prompt. Leitura descartada.") from None
+            raise IOSFault("conexao", "O canal foi interrompido antes de concluir a leitura.") from None
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        echo, first_break, payload = text.partition("\n")
+        if not first_break or echo not in (cmd, prompt + cmd):
+            raise IOSFault("incompleto", "A CLI não confirmou o eco do comando solicitado.")
+        while True:
+            body, _, tail = payload.rpartition("\n")
+            if tail.rstrip(" \t") != prompt:
+                raise IOSFault("prompt", "O prompt final do equipamento não confirmou o término da leitura.")
+            if config and cmd == command:
+                if cmd == "show startup-config" and re.search(
+                        r"(?im)^(?:startup-config is not present|%.*(?:non-volatile configuration memory has not been set up|"
+                        r"startup-config.*(?:no such file|not present)))", body):
+                    raise IOSFault("fonte", "O equipamento não apresentou uma startup-config.")
+                try:
+                    configuration_hostname(body)
+                except _OpenBanner:
+                    # Um banner pode conter uma linha idêntica ao prompt no limite
+                    # de um pacote. Preserve essa linha e leia a próxima moldura.
+                    remaining = deadline - time.monotonic()
+                    read_more = getattr(cli, "read_until_pattern", None)
+                    if not callable(read_more) or remaining <= 0:
+                        raise
+                    try:
+                        more = read_more(pattern=boundary, read_timeout=remaining)
+                    except Exception:
+                        raise IOSFault("incompleto", "O banner foi interrompido antes do prompt final.") from None
+                    if not more:
+                        raise IOSFault("incompleto", "O canal foi encerrado dentro do banner.")
+                    payload += more.replace("\r\n", "\n").replace("\r", "\n")
+                    continue
+            return body
+
+    if not getattr(cli, "_atlas_unpaged", False):
+        if receive("terminal length 0", 12).strip():
+            raise IOSFault("paginacao", "O terminal não aceitou a desativação da paginação.")
+        cli._atlas_unpaged = True
+    body = receive(command, 120 if config else 45)
+    if not body.strip():
+        raise IOSFault("incompleto", "O comando devolveu uma saída vazia.")
+    if not config:
+        sw.checked(body)
+    return body, prompt
+
+
+class _OpenBanner(IOSFault):
+    pass
+
+
+def config_lines(text):
+    """Linhas de configuração fora de banners IOS. Preserva offsets no texto original."""
+    delimiter = None
+    for index, line in enumerate(text.split("\n")):
+        if delimiter is not None:
+            if delimiter in line:
+                delimiter = None
+            continue
+        yield index, line
+        banner = re.match(r"^banner\s+\S+\s+(\S.*)$", line)
+        if banner:
+            start = banner[1]
+            delim = start[:2] if start.startswith("^") and len(start) > 1 else start[0]
+            if delim not in start[len(delim):]:
+                delimiter = delim
+    if delimiter:
+        raise _OpenBanner("incompleto", "A leitura terminou dentro de um banner. Configuração descartada.")
+
+
+def structural_config(text):
+    """Projeção apenas para interpretar comandos. O backup mantém o original integral."""
+    return "\n".join(line for _, line in config_lines(text))
+
+
+def configuration_hostname(text):
+    # Um 'end' ou um hostname dentro de um banner não encerra nem identifica o arquivo.
+    structural = [line for _, line in config_lines(text)]
+    if any(re.search(r"--\s*More\s*--|<---\s*More\s*--->|\x08", line, re.I) for line in structural):
+        raise IOSFault("paginacao", "A CLI devolveu uma página incompleta. Configuração descartada.")
+    if any(re.match(r"(?i)^%\s*(?:invalid|error|incomplete|ambiguous|unrecognized|truncated|authorization)", line)
+           or re.match(r"(?i)^\s*\[(?:output |response )?truncated\]\s*$", line) for line in structural):
+        raise IOSFault("incompleto", "A CLI interrompeu ou recusou a leitura integral.")
+    commands = [line for line in structural if line.strip()]
+    hosts = [m[1] for line in commands if (m := re.fullmatch(r"hostname ([A-Za-z0-9_.-]{1,63})[ \t]*", line))]
+    header = re.search(r"(?im)^Current configuration\s*:\s*(\d+) bytes[ \t]*$", "\n".join(structural))
+    if header and (len(header[1]) > 16 or int(header[1]) > len(text.encode("utf8", "surrogateescape")) + text.count("\n") + 2):
+        raise IOSFault("incompleto", "A contagem anunciada excede a saída recebida, inclusive com CRLF.")
+    if len(hosts) != 1 or not commands or commands[-1].rstrip(" \t") != "end":
+        raise IOSFault("incompleto", "Faltou um hostname inequívoco ou o terminador end da configuração.")
+    return hosts[0]
+
+
+def fresh_config(cli, source):
+    command = {"running":"show running-config", "startup":"show startup-config"}[source]
+    content, prompt = framed(cli, command, config=True)
+    host = configuration_hostname(content)
+    if source == "running" and prompt[:-1].casefold() != host.casefold():
+        raise IOSFault("identidade", "O hostname da running não corresponde ao prompt da sessão.")
+    return content, host, prompt
+
+
+def startup_projection(cli):
+    try:
+        content, _, _ = fresh_config(cli, "startup")
+    except IOSFault as exc:
+        if exc.status == "fonte":
+            return None
+        raise
+    return structural_config(content)
+
+
 def observed_model(version):
     """Modelo do chassi anunciado por show version, sem inferir pelo nome da imagem."""
     # O PID de Model number pode incluir um sufixo ausente na linha do processador.
@@ -143,7 +280,8 @@ def identity(cli,t,version=None):
     expected = t.get("expected_serial") or None
     match = expected==serial if expected and serial else None
     return dict(serial_declared=expected,serial_observed=serial,serial_match=match,
-                scope="serial_observado" if serial else "endpoint_ssh",hostkey_sha256=pin,version=sw.visible(line)[:240])
+                scope="serial_observado" if serial else "endpoint_ssh",hostkey_sha256=pin,version=sw.visible(line),vendor="Cisco",
+                platform="Cisco IOS XE" if re.search(r"Cisco IOS[ -]XE",version,re.I) else "Cisco IOS")
 
 
 def authorized(ident):
@@ -166,13 +304,13 @@ def canonical(obj):
 def snapshot(cli,t):
     version = sw.show(cli,"show version")
     ident = identity(cli,t,version)
-    running = sw.show(cli,"show running-config")
-    host = sw.hostname_of(running)
+    running, host, _ = fresh_config(cli, "running")
     vlans = active_vlans(cli,t)
     signature = [t["id"],t["ip"],ident["hostkey_sha256"],ident["serial_observed"],running,vlans]
     return dict(hostname=host,serial=ident["serial_observed"],hostkey_sha256=ident["hostkey_sha256"],identity=ident,
                 running=running,vlans=vlans,revision=hashlib.sha256(canonical(signature)).hexdigest(),
-                model_observed=observed_model(version),
+                model_observed=observed_model(version), platform=ident["platform"], vendor=ident["vendor"],
+                version=ident["version"], transport="SSH / Netmiko",
                 evidence_type=getattr(cli,"evidence_type","cisco_ios"))
 
 
@@ -260,17 +398,116 @@ def neighbors(raw,kind):
     return records
 
 
+def interface_stanzas(running):
+    lines = running.split("\n")
+    result = {}
+    key = None
+    start = None
+    for index, line in config_lines(running):
+        if key and line and not line.startswith((" ", "\t")):
+            result.setdefault(key, []).append("\n".join(lines[start:index]))
+            key = None
+        m = re.fullmatch(r"interface ([A-Za-z][\w./:-]{0,79})", line)
+        if m:
+            key, start = port_key(m[1]), index
+    return result
+
+
+def attach_interface_config(ports, running, role):
+    stanzas = interface_stanzas(running)
+    for name, details in ports.items():
+        blocks = stanzas.get(port_key(name), [])
+        if len(blocks) != 1:
+            continue
+        block = blocks[0]
+        if details.get("admin") is None:
+            configured_admin = [v for v in ("shutdown", "no shutdown") if " " + v in block.split("\n")]
+            if len(configured_admin) == 1:
+                details["admin"] = "up" if configured_admin[0] == "no shutdown" else "down"
+        explicit = re.search(r"(?m)^ switchport mode (access|trunk)[ \t]*$", block)
+        if explicit and not details.get("mode"):
+            details.update(mode=explicit[1], mode_source="show running-config")
+        if role == "router" or re.search(r"(?m)^ no switchport[ \t]*$", block):
+            details["mode"] = "routed"
+        match = re.search(r"(?m)^ description ([^\n]*)$", block)
+        if match:
+            details.setdefault("description", sw.visible(match[1]))
+        addresses = []
+        for match in re.finditer(r"(?m)^ ip address ([0-9.]+) ([0-9.]+)( secondary)?[ \t]*$", block):
+            try:
+                address = str(IPv4Interface(f"{match[1]}/{match[2]}"))
+            except ValueError:
+                continue
+            addresses.append(address)
+            if not match[3]:
+                details["ipv4"] = address
+        if addresses:
+            details["ipv4_addresses"] = addresses
+    return stanzas
+
+
+def read_ports(cli, target, running):
+    ports = interfaces(sw.show(cli, "show interfaces"))
+    discovery = "nao_aplicavel"
+    if target["role"] != "router":
+        try:
+            count = attach_switchports(ports, sw.show(cli, "show interfaces switchport"))
+            discovery = "observado" if count else "sem_porta_comprovada"
+        except sw.Problem:
+            discovery = "indisponivel"
+    blocks = attach_interface_config(ports, running, target["role"])
+    return ports, discovery, blocks
+
+
+COMMANDS = {"version":"show version", "interfaces":"show interfaces", "running":"show running-config",
+            "vlans":"show vlan brief"}
+
+
+def console(target, command_id):
+    if not isinstance(command_id, str) or command_id not in COMMANDS or (command_id == "vlans" and target["role"] == "router"):
+        raise IOSFault("entrada", "Escolha uma consulta de inspeção disponível para este equipamento.")
+    with session(target) as cli:
+        version, prompt = framed(cli, COMMANDS["version"])
+        ident = identity(cli, target, version)
+        authorized(ident)
+        command = COMMANDS[command_id]
+        if command_id == "running":
+            output, _, final = fresh_config(cli, "running")
+        elif command_id == "version":
+            output, final = version, prompt
+        else:
+            output, final = framed(cli, command)
+        if final != prompt:
+            raise IOSFault("identidade", "O prompt mudou durante a inspeção.")
+        return dict(command=command, content=sw.visible(output), hostname=prompt[:-1], prompt=prompt,
+                    serial=ident["serial_observed"], evidence_type=getattr(cli, "evidence_type", "cisco_ios"),
+                    observed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
+def interface_detail(target, name):
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9./:-]{0,79}", name):
+        raise IOSFault("entrada", "Nome de interface inválido.")
+    with session(target) as cli:
+        ident = identity(cli, target)
+        authorized(ident)
+        config, host, _ = fresh_config(cli, "running")
+        ports, discovery, blocks = read_ports(cli, target, config)
+        if name not in ports:
+            raise IOSFault("interface", "A interface não foi observada no equipamento selecionado.")
+        candidates = blocks.get(port_key(name), [])
+        if len(candidates) > 1:
+            raise IOSFault("interface", "A CLI devolveu mais de um bloco para esta interface.")
+        return dict(ports[name], interface=name, stanza=sw.visible(candidates[0]) if candidates else None,
+                    config_source="show running-config", operational_source=(["show interfaces", "show interfaces switchport"]
+                    if discovery == "observado" else ["show interfaces"]),
+                    hostname=host, serial=ident["serial_observed"], observed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    evidence_type=getattr(cli, "evidence_type", "cisco_ios"))
+
+
 def read(target):
     with session(target) as cli:
         report = snapshot(cli,target)
-        report["interfaces"] = interfaces(sw.show(cli,"show interfaces"))
-        report["switchport_discovery"]="nao_aplicavel"
-        if target["role"]!="router":
-            try:
-                count=attach_switchports(report["interfaces"],sw.show(cli,"show interfaces switchport"))
-                report["switchport_discovery"]="observado" if count else "sem_porta_comprovada"
-            except sw.Problem:
-                report["switchport_discovery"]="indisponivel"
+        report["interfaces"], report["switchport_discovery"], _ = read_ports(cli, target, report["running"])
         report["neighbors"], report["discovery"] = [],{}
         for kind in ("cdp","lldp"):
             try:
@@ -284,21 +521,27 @@ def read(target):
         return report
 
 
+def read_identity(target):
+    """Identifica a caixa para abrir um arquivo existente sem precisar ler a running."""
+    with session(target) as cli:
+        ident = identity(cli, target)
+        authorized(ident)
+        return dict(serial=ident["serial_observed"], hostkey_sha256=ident["hostkey_sha256"],
+                    evidence_type=getattr(cli, "evidence_type", "cisco_ios"))
+
+
 def read_source(target,source):
     if source not in ("running","startup"):
         raise IOSFault("entrada","Selecione running ou startup.")
     with session(target) as cli:
         ident = identity(cli,target)
         authorized(ident)
-        content = sw.show(cli,"show running-config") if source=="running" else sw.startup(cli)
-        if not content:
-            raise IOSFault("fonte","A startup-config ainda não existe.")
-        host = sw.hostname_of(content)
+        content, host, _ = fresh_config(cli, source)
         try:
             active = active_vlans(cli,target)
         except sw.Problem:
             active = None
-        stored = text_map(sw.vlan_config(content)) if target["role"]!="router" else None
+        stored = text_map(sw.vlan_config(structural_config(content))) if target["role"]!="router" else None
         return dict(hostname=host,current_hostname=host if source=="running" else None,serial=ident["serial_observed"],
             source=source,content=content,vlans=active if source=="running" else (stored or None),
             operational_vlans=active,identity=ident,hostkey_sha256=ident["hostkey_sha256"],
@@ -352,10 +595,11 @@ def comparison(snap,host,vlans,previous=None):
 
 
 def commands(cli,snap,host,vlans):
-    svis={int(v) for v in re.findall(r"(?im)^interface Vlan(\d+)[ \t]*$",snap["running"])}
+    structure = structural_config(snap["running"])
+    svis={int(v) for v in re.findall(r"(?im)^interface Vlan(\d+)[ \t]*$",structure)}
     if set(vlans) & svis:
         raise IOSFault("entrada","O pedido contém uma VLAN com interface de camada 3 protegida.")
-    state = sw.State(snap["hostname"],{int(k):v for k,v in (snap["vlans"] or {}).items()},snap["running"])
+    state = sw.State(snap["hostname"],{int(k):v for k,v in (snap["vlans"] or {}).items()},structure)
     cmds = sw.plan(state,host or state.hostname,vlans)
     if any(c.startswith("vlan ") for c in cmds):
         output=sw.show(cli,"show vtp status")
@@ -377,7 +621,12 @@ def unmanaged_config(text, host, requested):
     ordinary = []
     per_vlan = {}
     current = []
-    for line in text.splitlines():
+    parsed = dict(config_lines(text))
+    for index, line in enumerate(text.split("\n")):
+        if index not in parsed:
+            # Mesmo um "hostname" ou "vlan" literal no banner está fora do pedido.
+            ordinary.append(("banner", line))
+            continue
         if not line.strip() or line=="!" or line in {"Building configuration...", "Building configuration... "}:
             continue
         if re.fullmatch(r"Current configuration\s*:\s*\d+ bytes",line,re.I):
@@ -460,9 +709,9 @@ def apply(target,desired,revision,save=False):
         details=[]
         complete=False
         if save:
-            state=sw.State(after["hostname"],{int(k):v for k,v in (after["vlans"] or {}).items()},after["running"])
+            state=sw.State(after["hostname"],{int(k):v for k,v in (after["vlans"] or {}).items()},structural_config(after["running"]))
             try:
-                complete=sw.persist(cli,state,vlans,bool(patch),details)
+                complete=sw.persist(cli,state,vlans,bool(patch),details,read_startup=startup_projection)
             except sw.Problem as exc:
                 raise IOSFault("save",str(exc),rows,details) from None
         return dict(status="persistencia_limitada" if save and not complete else "ok",

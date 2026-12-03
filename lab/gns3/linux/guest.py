@@ -146,8 +146,20 @@ def start(role):
     if role not in ("S1", "S2") or not (STATE / "client.pub").is_file():
         raise ValueError("Matricule a chave pública da APP no switch antes de iniciar.")
     node = role.lower()
+    account = STATE / "conta-netconf"
+    arguments = [node, str(STATE)]
+    if account.exists():
+        import re
+        import stat
+        mode = account.lstat()
+        if mode.st_uid != 0 or not stat.S_ISREG(mode.st_mode) or stat.S_IMODE(mode.st_mode) != 0o600:
+            raise ValueError("Arquivo de conta do agente deve ser privado e pertencer a root.")
+        name = account.read_text().strip()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name) or name in ("admin", "root"):
+            raise ValueError("Conta dedicada inválida.")
+        arguments += ["--usuario", name]
     os.execvp("ip", ["ip", "netns", "exec", "mlnc-" + node, "unshare", "--uts",
-                     sys.executable, str(ROOT / "lab/netconf/server.py"), node, str(STATE)])
+                     sys.executable, str(ROOT / "lab/netconf/server.py"), *arguments])
 
 
 def main():

@@ -1,3 +1,6 @@
+import { pendingCisco } from "./provisioning.js";
+import { inspection, downloadBackup } from "./inspection.js";
+
 const byId = (id) => document.getElementById(id);
 const labels = { faltando: "Faltando", alterado: "Alterado", existente: "Existente", extra: "Extra", conforme: "Conforme", divergente: "Divergente", nao_suportado: "Sem cobertura" };
 const rank = { faltando: 0, divergente: 1, alterado: 1, nao_suportado: 2, conforme: 3, existente: 3, extra: 4 };
@@ -33,6 +36,7 @@ function matrix(target, summary, rows) {
 }
 
 export function operations(api) {
+  const consoleView = inspection(api);
   let active = "", busy = false, previewToken = null, previewTimer = 0, ageTimer = 0;
   let loaded = false, edited = false, listSeq = 0, listing = null;
   let rawEpoch = 0, unlockedUntil = 0, authAction = "", authNode = "", authView = "";
@@ -40,6 +44,31 @@ export function operations(api) {
   const tell = (id, message = "", error = false) => api.tell(id, message, error);
   const nodeId = () => String(api.selected()?.id ?? "");
 
+  let targetVersion = 0, switchable = false;
+  function selectedContext() {
+    const id = nodeId(), version = targetVersion;
+    return () => id === nodeId() && version === targetVersion;
+  }
+  const targetLocked = () => busy && !switchable;
+  const receipts = new Map();
+  function showSteps() {
+    const receipt = receipts.get(nodeId());
+    for (const id of ["step-log", "backup-step-log"]) {
+      const item = byId(id);
+      item.hidden = !receipt;
+      item.textContent = receipt ? "Últimas operações nesta aba · " +
+        Object.entries(receipt).map(([step, result]) => step + ": " + result).join(" · ") : "";
+    }
+  }
+  function recordSteps(changes, fresh = false) {
+    const receipt = fresh ? {} : (receipts.get(nodeId()) || {});
+    receipts.set(nodeId(), Object.assign(receipt, changes));
+    showSteps();
+  }
+  const isLinux = () => api.selected()?.profile === "ml-linux-switch";
+  function sourceLabel(source) {
+    return isLinux() ? "NETCONF get-config · " + source : source + "-config";
+  }
   function setColumn(key) {
     if (key === "proposal") hidePrivate();
     review.dataset.columnView = key;
@@ -57,6 +86,7 @@ export function operations(api) {
     tell("raw-msg");
   }
   function hidePrivate() {
+    consoleView.close();
     clearRaw();
     byId("operator-code").value = "";
     byId("private-reading").open = false;
@@ -73,13 +103,21 @@ export function operations(api) {
     byId("apply").disabled = busy || !previewToken || !byId("confirm").checked;
     for (const button of byId("history").querySelectorAll("button")) button.disabled = busy;
   }
-  function lock(value) {
+  function lock(value, allowSwitch = false) {
     busy = value;
-    api.setBusy?.(value);
+    switchable = value && allowSwitch;
+    api.setBusy?.(busy, targetLocked());
     for (const id of ["reread", "preview", "validate", "make-backup", "backup-refresh", "open-raw", "add-vlan", "host", "save", "confirm", "source"])
       byId(id).disabled = value;
     for (const control of byId("vlan-draft").querySelectorAll("button,input")) control.disabled = value;
     updateButtons();
+  }
+  function rpcEvidence(events, sessionId) {
+    const visible = isLinux() && Array.isArray(events) && events.length > 0;
+    byId("rpc-proof").hidden = !visible;
+    const lines = visible && Number.isInteger(sessionId) ? ["Sessão NETCONF " + sessionId, ...events] : events;
+    byId("rpc-events").textContent = visible ? lines.join("\n") : "";
+    if (!visible) byId("rpc-proof").open = false;
   }
   function expire(reason) {
     const hadToken = Boolean(previewToken);
@@ -97,6 +135,7 @@ export function operations(api) {
     expire();
     for (const id of ["patch-box", "diff-box"]) byId(id).hidden = true;
     byId("patch").textContent = "";
+    rpcEvidence(null);
     byId("diff-rows").replaceChildren();
     for (const row of byId("vlan-draft").children) delete row.dataset.status;
     delete byId("host").dataset.status;
@@ -147,11 +186,22 @@ export function operations(api) {
     if (!node) return;
     if (!loaded || (first && !edited)) initDraft();
     const s = api.snapshot();
+    if (!edited && s?.hostname) byId("host").value = s.hostname;
     byId("backup-target").textContent = "Cópias privadas vinculadas a " + node.name + " · " + node.ip;
-    byId("reading-origin").textContent = s ? (api.fixture() ? "Leitura da CLI simulada" : "Leitura da CLI por SSH") : "Leitura pendente";
+    const linux = isLinux();
+    byId("save-label").textContent = linux ? "Salvar no datastore startup após validar" : "Salvar em NVRAM após validar";
+    const origin = linux ? "NETCONF · get-config (running) e get" : api.fixture() ? "Leitura da CLI simulada" : "Leitura da CLI por SSH";
+    const pending = pendingCisco(node, s);
+    byId("reading-origin").textContent = pending ? pending.status + " · " + pending.image : s ? origin : "Leitura pendente";
+    byId("vlan-label").textContent = linux ? "VLANs configuradas" : "VLANs ativas";
+    byId("vlan-origin").textContent = linux ? "get-config · running" : "show vlan brief";
+    byId("raw-label").textContent = linux ? "Configuração NETCONF integral" : "show running-config completo";
+    byId("private-download-tip").hidden = false;
+    byId("open-raw").textContent = linux ? "Abrir get-config" : "Abrir running-config";
+    for (const option of byId("source").options) option.text = sourceLabel(option.value);
     byId("observed-values").hidden = !s;
     byId("read-warning").hidden = true;
-    byId("read-label").textContent = s ? (s.hostname || node.name) + " · " + timeLabel(s.observed_at) : "Releia a caixa para ver os valores atuais.";
+    byId("read-label").textContent = s ? (s.hostname || node.name) + " · " + timeLabel(s.observed_at) : pending?.detail || "Releia a caixa para ver os valores atuais.";
     if (s) {
       byId("observed-host").textContent = s.hostname || "Desconhecido";
       byId("vlan-observation").hidden = node.role === "router";
@@ -167,10 +217,14 @@ export function operations(api) {
     checkAge();
   }
   function changeTarget() {
+    targetVersion++;
+    showSteps();
+    if (switchable) lock(false);
     listSeq++; listing = null; loaded = edited = false;
     resetComparison(); hidePrivate(); byId("history").replaceChildren();
+    byId("backup-latest").replaceChildren();
     byId("backup-diff").hidden = true; byId("history").setAttribute("aria-busy", "false");
-    for (const id of ["edit-msg", "backup-msg"]) tell(id);
+    for (const id of ["edit-msg", "backup-msg", "download-msg"]) tell(id);
     loadSnapshot(true);
     if (!byId("backups").hidden && api.selected()) history();
   }
@@ -206,10 +260,14 @@ export function operations(api) {
     if (busy || !api.selected()) return;
     let desired;
     try { desired = proposal(); } catch (e) { tell("edit-msg", e.message, true); return; }
-    resetComparison(); hidePrivate(); lock(true); tell("edit-msg", "Consultando a configuração atual da caixa…");
+    const current = selectedContext(), endpoint = api.base();
+    resetComparison(); hidePrivate(); lock(true, true); tell("edit-msg", "Consultando a configuração atual da caixa…");
     try {
       if (!api.snapshot()) await api.reread();
-      const r = await api.request(api.base() + "/" + kind, desired);
+      if (!current()) return;
+      const r = await api.request(endpoint + "/" + kind, desired);
+      if (!current()) return;
+      rpcEvidence(r.rpc, r.netconf_session_id);
       const rows = r.rows || [], cached = api.snapshot();
       showComparison(rows);
       // A assinatura da prévia inclui prazo e proposta; ela não é o hash do snapshot.
@@ -224,8 +282,8 @@ export function operations(api) {
       } else checkAge();
       if (kind === "preview") {
         const patch = r.patch || [];
-        byId("patch").textContent = patch.length ? patch.join("\n") : "Nenhum comando necessário.";
-        byId("patch-count").textContent = patch.length + (patch.length === 1 ? " comando" : " comandos");
+        byId("patch").textContent = patch.length ? patch.join("\n") : "Nenhuma mudança necessária.";
+        byId("patch-count").textContent = patch.length + (patch.length === 1 ? " linha" : " linhas");
         byId("patch-box").hidden = false;
         if (r.token) {
           previewToken = r.token; byId("apply-box").hidden = false;
@@ -235,35 +293,115 @@ export function operations(api) {
         tell("edit-msg", "Prévia pronta. Confira o patch e as diferenças antes de confirmar.");
       } else {
         byId("draft-status").textContent = "Validação por leitura";
+        const diverged = rows.some(row => ["divergente","faltando","alterado","nao_suportado"].includes(row.status));
+        recordSteps({"Somente validar":diverged ? "divergência observada, sem escrita" : "itens conferidos, sem escrita"});
         tell("edit-msg", "Validação concluída. Os resultados mostram o estado observado em cada item.");
       }
-    } catch (e) { tell("edit-msg", e.message, true); } finally { lock(false); }
+    } catch (e) { if (current()) tell("edit-msg", e.message, true); }
+    finally { if (current()) lock(false); }
   }
-  function askAuth(action) {
-    unlockedUntil = 0; authAction = action; authNode = nodeId(); authView = active;
-    byId("unlock-context").textContent = (action === "raw" ? "Autorize a leitura integral de " : "Autorize a aplicação em ") + api.selected().name + ".";
+  let authSequence = 0, authTimer = 0, checkingSession = false;
+  const authControls = {
+    raw: ["leitura integral", "raw-msg", "open-raw"],
+    apply: ["aplicação da prévia", "edit-msg", "apply"],
+    backup: ["criação de backup", "backup-msg", "make-backup"]
+  };
+  function rememberGrant(result) {
+    unlockedUntil = Date.now() + Math.max(0, result.expires_in || 0) * 1000;
+  }
+  function currentAuth(sequence) {
+    return sequence === authSequence && byId("unlock-box").open && authNode === nodeId() && authView === active;
+  }
+  function finishAuth(result, sequence) {
+    if (!currentAuth(sequence)) return;
+    rememberGrant(result);
+    const [,where,button] = authControls[authAction];
+    byId("unlock-box").close();
+    tell(where, "Sessão autorizada. Confirme a ação no botão escolhido.");
+    byId(button).focus();
+  }
+  function codeForm() {
+    clearTimeout(authTimer);
+    authSequence++;
+    byId("local-pair").hidden = true;
+    byId("code-fields").hidden = false;
+    byId("operator-code").required = true;
+    byId("operator-code").focus();
     tell("unlock-msg");
-    byId("operator-code").value = ""; byId("unlock-box").showModal(); byId("operator-code").focus();
   }
-  byId("cancel-unlock").onclick = () => byId("unlock-box").close();
-  byId("unlock-box").addEventListener("close", () => { byId("operator-code").value = ""; });
-  byId("unlock-form").onsubmit = async (e) => {
-    e.preventDefault(); if (busy) return;
-    const field = byId("operator-code"); lock(true);
-    const target = authNode, view = authView, action = authAction;
+  async function askAuth(action, mode = "code") {
+    if (byId("unlock-box").open) return;
+    unlockedUntil = 0; authAction = action; authNode = nodeId(); authView = active;
+    byId("unlock-context").textContent = "Autorize a " + authControls[action][0] + " em " + api.selected().name + ".";
+    byId("operator-code").value = "";
+    byId("operator-code").required = mode === "code";
+    byId("code-fields").hidden = mode !== "code";
+    byId("local-pair").hidden = mode !== "local";
+    byId("pair-reference").textContent = "";
+    tell("unlock-msg");
+    byId("unlock-box").showModal();
+    if (mode !== "local") { codeForm(); return; }
+    const sequence = ++authSequence;
     try {
-      const r = await api.request("/api/unlock", {code:field.value});
-      unlockedUntil = Date.now() + Math.max(0, r.expires_in || 0) * 1000;
-      if (!byId("unlock-box").open || target !== nodeId() || view !== active) return;
-      byId("unlock-box").close();
-      tell(action === "raw" ? "raw-msg" : "edit-msg", "Sessão autorizada. Confirme a ação no botão escolhido.");
-      byId(action === "raw" ? "open-raw" : "apply").focus();
-    } catch (error) { tell("unlock-msg", error.message, true); }
+      const pair = await api.request("/api/session/pair", {});
+      if (!currentAuth(sequence)) return;
+      byId("pair-reference").textContent = pair.reference;
+      const expires = Date.now() + pair.expires_in * 1000;
+      const check = async () => {
+        if (!currentAuth(sequence)) return;
+        try {
+          const result = await api.request("/api/session");
+          if (!currentAuth(sequence)) return;
+          if (result.authorized) { finishAuth(result, sequence); return; }
+          if (Date.now() >= expires) { tell("unlock-msg", "Solicitação expirada. Feche e solicite a ação novamente."); return; }
+          authTimer = setTimeout(check, 1500);
+        } catch (error) { if (currentAuth(sequence)) tell("unlock-msg", error.message, true); }
+      };
+      authTimer = setTimeout(check, 1000);
+    } catch (error) {
+      if (currentAuth(sequence)) { codeForm(); tell("unlock-msg", error.message, true); }
+    }
+  }
+  async function sessionReady(action) {
+    if (Date.now() < unlockedUntil) return true;
+    if (checkingSession || byId("unlock-box").open) return false;
+    const current = selectedContext(), view = active;
+    checkingSession = true;
+    try {
+      const result = await api.request("/api/session");
+      if (!current() || view !== active) return false;
+      if (result.authorized) { rememberGrant(result); return true; }
+      if (result.mode === "banca") {
+        const field = authControls[action][1];
+        tell(field, "Abra o atalho Abrir Atlas Banca do laboratório ou use o login da aplicação. ");
+        const link = el("a", "Entrar no Atlas"); link.href = "/entrar";
+        byId(field).append(link);
+        return false;
+      }
+      await askAuth(action, result.mode);
+    } catch (error) { if (current() && view === active) tell(authControls[action][1], error.message, true); }
+    finally { checkingSession = false; }
+    return false;
+  }
+  byId("use-code").onclick = codeForm;
+  byId("cancel-unlock").onclick = () => byId("unlock-box").close();
+  byId("unlock-box").addEventListener("close", () => {
+    authSequence++; clearTimeout(authTimer);
+    byId("operator-code").value = ""; byId("pair-reference").textContent = "";
+  });
+  byId("unlock-form").onsubmit = async (e) => {
+    e.preventDefault(); if (busy || byId("code-fields").hidden) return;
+    const field = byId("operator-code"), sequence = authSequence;
+    lock(true);
+    try { finishAuth(await api.request("/api/unlock", {code:field.value}), sequence); }
+    catch (error) { if (currentAuth(sequence)) tell("unlock-msg", error.message, true); }
     finally { field.value = ""; lock(false); }
   };
   async function raw() {
     if (busy || !api.selected()) return;
-    if (Date.now() >= unlockedUntil) { askAuth("raw"); return; }
+    const target = nodeId();
+    if (!await sessionReady("raw") || busy || target !== nodeId() || active !== "configuracao"
+        || !byId("private-reading").open) return;
     const epoch = ++rawEpoch, id = nodeId();
     lock(true);
     try {
@@ -272,10 +410,10 @@ export function operations(api) {
       if (typeof r.content !== "string") throw Error("O equipamento não retornou a configuração integral.");
       byId("raw-text").textContent = r.content;
       byId("raw-text").hidden = false; byId("close-raw").hidden = false;
-      tell("raw-msg", r.hostname + " · " + (r.source || "show running-config") + " · " + timeLabel(Date.now()));
+      tell("raw-msg", [r.simulated ? "CLI sintética" : "", r.hostname, r.source || "show running-config", timeLabel(r.observed_at || Date.now())].filter(Boolean).join(" · "));
     } catch (e) {
       if (epoch === rawEpoch) {
-        if (e.status === 403 && /autoriz|sessão/i.test(e.message)) askAuth("raw"); else tell("raw-msg", e.message, true);
+        if (e.status === 403 && /autoriz|sessão/i.test(e.message)) { unlockedUntil = 0; sessionReady("raw"); } else tell("raw-msg", e.message, true);
       }
     } finally { lock(false); }
   }
@@ -284,24 +422,38 @@ export function operations(api) {
 
   async function apply() {
     if (busy || !previewToken || !byId("confirm").checked) return;
-    if (Date.now() >= unlockedUntil) { askAuth("apply"); return; }
+    const reviewedToken = previewToken, current = selectedContext(), endpoint = api.base(), save = byId("save").checked;
+    if (!await sessionReady("apply") || busy || active !== "configuracao" || !current()
+        || previewToken !== reviewedToken || !byId("confirm").checked || save !== byId("save").checked) return;
     lock(true); tell("edit-msg", "Aplicando a prévia e conferindo a releitura…");
     let result;
     try {
-      result = await api.request(api.base() + "/apply", {token:previewToken, save:byId("save").checked});
-      expire(); showComparison(result.rows || []);
+      result = await api.request(endpoint + "/apply", {token:reviewedToken, save});
+      if (!current()) return;
+      expire(); showComparison(result.rows || []); rpcEvidence(result.rpc, result.netconf_session_id);
       byId("draft-status").textContent = "Aplicação verificada";
+      recordSteps({"Aplicação":result.patch?.length ? "delta enviado" : "sem delta",
+        "Validação":"releitura concluída", "Persistência":result.saved ? "confirmada" :
+          save ? "verificação parcial" : "dispensada", "Backup":"aguardando captura separada"}, true);
       const saves = { startup_conferido:"Startup conferida.", parcial:"Persistência confirmada parcialmente.", nao_solicitada:"Salvamento dispensado pelo operador." };
       tell("edit-msg", [result.message, saves[result.persistence], ...(result.details || [])].filter(Boolean).join(" "));
     } catch (e) {
-      if (e.status === 403 && /autoriz|sessão/i.test(e.message)) askAuth("apply");
+      if (!current()) return;
+      if (e.status === 403 && /autoriz|sessão/i.test(e.message)) { unlockedUntil = 0; sessionReady("apply"); }
       else {
         expire();
+        if (e.data?.category === "save") {
+          recordSteps({"Aplicação":"concluída", "Validação":"releitura concluída",
+            "Persistência":"falha ao salvar ou conferir", "Backup":"aguardando captura separada"}, true);
+        } else {
+          recordSteps({"Aplicação":"verifique o resultado e releia a caixa", "Persistência":"sem comprovação"}, true);
+        }
+        rpcEvidence(e.data?.rpc);
         if (Array.isArray(e.data?.rows)) showComparison(e.data.rows);
         tell("edit-msg", e.message, true);
       }
-    } finally { lock(false); }
-    if (result) {
+    } finally { if (current()) lock(false); }
+    if (result && current()) {
       try { await api.reread(); }
       catch (e) { tell("edit-msg", (result.message || "") + " Falha ao atualizar a leitura. " + e.message, true); }
     }
@@ -322,23 +474,53 @@ export function operations(api) {
     finally { lock(false); }
   };
 
+  function downloadButton(item) {
+    const button = el("button", "Baixar backup");
+    button.type = "button";
+    button.dataset.backupId = item.id;
+    button.title = item.hostname + " · " + timeLabel(item.created_at) + " · " + sourceLabel(item.source);
+    const current = selectedContext(), endpoint = api.base();
+    button.onclick = async () => {
+      if (busy || !current() || active !== "backups") return;
+      lock(true);
+      try {
+        if (await downloadBackup(endpoint, item, () => current() && active === "backups")) {
+          tell("download-msg", "Arquivo enviado ao navegador · " + item.hostname + " · SHA-256 " + item.sha256);
+        }
+      } catch (error) {
+        if (current()) tell("download-msg", error.message, true);
+      } finally { if (current()) lock(false); }
+    };
+    return button;
+  }
   function drawHistory(records) {
     const container = byId("history"); container.replaceChildren();
     if (!records.length) { container.append(el("p", "Nenhum backup registrado para esta caixa.", "op-empty")); return; }
     const list = el("ol", null, "op-history");
     for (const item of records) {
       const li = el("li"), main = el("div"), title = el("div", null, "op-record-title");
-      const source = item.source === "running" ? "running-config" : "startup-config";
+      const source = sourceLabel(item.source);
       title.append(el("h3", item.hostname), el("code", source));
       main.append(title, el("p", timeLabel(item.created_at) + " · " + item.bytes + " bytes"));
       const compare = el("button", "Comparar com a caixa"); compare.type = "button";
       compare.onclick = () => backupCompare(item);
       const meta = el("details", null, "op-hashes"); meta.append(el("summary", "Integridade verificada · SHA-256"));
       const fields = el("dl");
-      const values = [["Configuração", item.sha256], ["Tabela VLAN", item.vlan_sha256], ["ID da cópia", item.id],
-        ["Serial observado", item.serial || "Não observado"], ["Fonte da tabela", item.vlan_source || "Sem leitura"]];
+      const values = [["Configuração", item.sha256], ["ID da cópia", item.id], ["Serial observado", item.serial || "Não observado"]];
+      if (isLinux()) {
+        values.push(["Fonte", sourceLabel(item.source)], ["Modelo YANG", item.profile]);
+      } else {
+        values.push(["Tabela VLAN", item.vlan_sha256], ["Fonte da tabela", item.vlan_source || "Sem leitura"]);
+      }
       for (const [key,value] of values) fields.append(el("dt", key), el("dd", value));
-      meta.append(fields); li.append(main, compare, meta); list.append(li);
+      if (!isLinux() && item.source === "running") {
+        fields.append(el("dt", "Releitura independente"), el("dd",
+          item.independently_verified ? "Confirmada na captura" : "Sem atestação neste recibo"));
+      }
+      const actions = el("div", null, "op-actions");
+      actions.append(downloadButton(item), compare);
+      li.append(main, actions, meta);
+      meta.append(fields); list.append(li);
     }
     container.append(list); updateButtons();
   }
@@ -360,9 +542,11 @@ export function operations(api) {
   }
   async function backupCompare(item) {
     if (busy) return;
-    lock(true); byId("backup-diff").hidden = true; tell("backup-msg", "Relendo a mesma fonte para comparar com a cópia…");
+    const current = selectedContext(), endpoint = api.base();
+    lock(true, true); byId("backup-diff").hidden = true; tell("backup-msg", "Relendo a mesma fonte para comparar com a cópia…");
     try {
-      const r = await api.request(api.base() + "/compare", {backup_id:item.id});
+      const r = await api.request(endpoint + "/compare", {backup_id:item.id});
+      if (!current()) return;
       matrix("backup-rows", "backup-counts", r.rows || []);
       byId("baseline-label").textContent = item.source + " · " + timeLabel(item.created_at);
       byId("backup-coverage").textContent = r.coverage?.scope || "";
@@ -370,22 +554,37 @@ export function operations(api) {
       const hash = typeof r.full_text_sha256_matches === "boolean"
         ? " O SHA-256 do texto integral " + (r.full_text_sha256_matches ? "coincide com o backup." : "diverge do backup.") : "";
       tell("backup-msg", "Comparação concluída por leitura." + hash);
-    } catch (e) { tell("backup-msg", e.message, true); }
-    finally { lock(false); }
+    } catch (e) { if (current()) tell("backup-msg", e.message, true); }
+    finally { if (current()) lock(false); }
   }
   byId("backup-refresh").onclick = () => { tell("backup-msg"); history(); };
   byId("make-backup").onclick = async () => {
     if (busy || !api.selected()) return;
+    const current = selectedContext(), endpoint = api.base(), source = byId("source").value;
+    if (!await sessionReady("backup") || busy || !current() || active !== "backups"
+        || source !== byId("source").value) return;
+    byId("backup-latest").replaceChildren();
+    tell("download-msg");
     lock(true); tell("backup-msg", "Lendo e verificando a cópia privada…");
     try {
-      const r = await api.request(api.base() + "/backups", {source:byId("source").value});
+      const r = await api.request(endpoint + "/backups", {source});
+      if (!current()) return;
       if (!r.backup?.id) throw Error("A captura não retornou um identificador.");
-      // Uma listagem anterior pode ter sido iniciada antes da criação da cópia.
-      listSeq++; listing = null; await history();
-      if (!byId("backup-msg").classList.contains("error"))
-        tell("backup-msg", "Backup privado criado e verificado · " + r.backup.id);
-    } catch (e) { tell("backup-msg", e.message, true); }
-    finally { lock(false); }
+      recordSteps({"Backup":"arquivo privado conferido em " + timeLabel(r.backup.created_at)});
+      const sid = r.backup.netconf_session_id;
+      const detail = Number.isInteger(sid) ? " · sessão NETCONF " + sid : "";
+      tell("backup-msg", "Backup privado criado e verificado · " + r.backup.id + detail);
+      byId("backup-latest").replaceChildren(downloadButton(r.backup));
+      listSeq++; listing = null;
+      void history();
+    } catch (e) {
+      if (!current()) return;
+      if (e.status === 403 && /autoriz|sessão/i.test(e.message)) { unlockedUntil = 0; sessionReady("backup"); }
+      else {
+        recordSteps({"Backup":"falha na captura; consulte o histórico"});
+        tell("backup-msg", e.message, true);
+      }
+    } finally { if (current()) lock(false); }
   };
 
   function open(view) {
@@ -394,5 +593,5 @@ export function operations(api) {
     if (view === "backups") history();
     if (view === "configuracao") loadSnapshot();
   }
-  return { changeTarget, loadSnapshot, expire, open, hidePrivate, locked: () => busy };
+  return { changeTarget, loadSnapshot, expire, open, openConsole:consoleView.open, hidePrivate, targetLocked, locked: () => busy };
 }

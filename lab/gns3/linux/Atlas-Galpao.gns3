@@ -1,0 +1,360 @@
+{
+  "name": "Atlas-Galpao-S1-S2",
+  "project_id": "1a68e4e5-7f59-43ce-9678-25190a3d32c8",
+  "type": "topology",
+  "revision": 9,
+  "version": "2.2.61",
+  "auto_start": false,
+  "show_interface_labels": true,
+  "topology": {
+    "computes": [],
+    "drawings": [],
+    "nodes": [
+      {
+        "name": "APP",
+        "node_id": "b13e6d8e-d6cb-45bf-8b74-5a6362ef6ad5",
+        "node_type": "qemu",
+        "compute_id": "local",
+        "console_type": "telnet",
+        "properties": {
+          "platform": "x86_64",
+          "qemu_path": "qemu-system-x86_64",
+          "ram": 384,
+          "cpus": 1,
+          "adapter_type": "virtio-net-pci",
+          "adapters": 1,
+          "kernel_image": "atlas-vmlinuz",
+          "initrd": "atlas-galpao-cfg.gz",
+          "kernel_command_line": "console=ttyS0,115200 atlas.role=APP net.ifnames=0 atlas.galpao=1",
+          "hda_disk_image": "atlas-state.qcow2",
+          "hda_disk_interface": "virtio",
+          "linked_clone": true
+        },
+        "x": 0,
+        "y": -240,
+        "z": 1,
+        "symbol": ":/symbols/computer.svg",
+        "label": {
+          "text": "APP",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "eth{0}"
+      },
+      {
+        "name": "S1",
+        "node_id": "7d7a7b5c-3bc7-43be-9703-c23766b0be63",
+        "node_type": "qemu",
+        "compute_id": "local",
+        "console_type": "telnet",
+        "properties": {
+          "platform": "x86_64",
+          "qemu_path": "qemu-system-x86_64",
+          "ram": 384,
+          "cpus": 1,
+          "adapter_type": "virtio-net-pci",
+          "adapters": 3,
+          "kernel_image": "atlas-vmlinuz",
+          "initrd": "atlas-galpao-cfg.gz",
+          "kernel_command_line": "console=ttyS0,115200 atlas.role=S1 net.ifnames=0 atlas.galpao=1",
+          "hda_disk_image": "atlas-state.qcow2",
+          "hda_disk_interface": "virtio",
+          "linked_clone": true
+        },
+        "x": -145,
+        "y": 50,
+        "z": 1,
+        "symbol": ":/symbols/ethernet_switch.svg",
+        "label": {
+          "text": "S1",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "eth{0}"
+      },
+      {
+        "name": "S2",
+        "node_id": "91ec0e0d-7f97-4ea2-925f-bb1ec8ad9153",
+        "node_type": "qemu",
+        "compute_id": "local",
+        "console_type": "telnet",
+        "properties": {
+          "platform": "x86_64",
+          "qemu_path": "qemu-system-x86_64",
+          "ram": 384,
+          "cpus": 1,
+          "adapter_type": "virtio-net-pci",
+          "adapters": 3,
+          "kernel_image": "atlas-vmlinuz",
+          "initrd": "atlas-galpao-cfg.gz",
+          "kernel_command_line": "console=ttyS0,115200 atlas.role=S2 net.ifnames=0 atlas.galpao=1",
+          "hda_disk_image": "atlas-state.qcow2",
+          "hda_disk_interface": "virtio",
+          "linked_clone": true
+        },
+        "x": 145,
+        "y": 50,
+        "z": 1,
+        "symbol": ":/symbols/ethernet_switch.svg",
+        "label": {
+          "text": "S2",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "eth{0}"
+      },
+      {
+        "name": "A",
+        "node_id": "bfe4d16b-642a-46ac-8fb9-755a92c722bc",
+        "node_type": "qemu",
+        "compute_id": "local",
+        "console_type": "telnet",
+        "properties": {
+          "platform": "x86_64",
+          "qemu_path": "qemu-system-x86_64",
+          "ram": 384,
+          "cpus": 1,
+          "adapter_type": "virtio-net-pci",
+          "adapters": 1,
+          "kernel_image": "atlas-vmlinuz",
+          "initrd": "atlas-galpao-cfg.gz",
+          "kernel_command_line": "console=ttyS0,115200 atlas.role=A net.ifnames=0 atlas.galpao=1",
+          "hda_disk_image": "atlas-state.qcow2",
+          "hda_disk_interface": "virtio",
+          "linked_clone": true
+        },
+        "x": -300,
+        "y": 205,
+        "z": 1,
+        "symbol": ":/symbols/computer.svg",
+        "label": {
+          "text": "A",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "eth{0}"
+      },
+      {
+        "name": "B",
+        "node_id": "85017a6a-5467-475f-b5c7-876bd0ab5fea",
+        "node_type": "qemu",
+        "compute_id": "local",
+        "console_type": "telnet",
+        "properties": {
+          "platform": "x86_64",
+          "qemu_path": "qemu-system-x86_64",
+          "ram": 384,
+          "cpus": 1,
+          "adapter_type": "virtio-net-pci",
+          "adapters": 1,
+          "kernel_image": "atlas-vmlinuz",
+          "initrd": "atlas-galpao-cfg.gz",
+          "kernel_command_line": "console=ttyS0,115200 atlas.role=B net.ifnames=0 atlas.galpao=1",
+          "hda_disk_image": "atlas-state.qcow2",
+          "hda_disk_interface": "virtio",
+          "linked_clone": true
+        },
+        "x": 300,
+        "y": 205,
+        "z": 1,
+        "symbol": ":/symbols/computer.svg",
+        "label": {
+          "text": "B",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "eth{0}"
+      },
+      {
+        "name": "MGMT",
+        "node_id": "35c0b5bb-144b-48a6-b0ab-41fa6d08b058",
+        "node_type": "ethernet_switch",
+        "compute_id": "local",
+        "console_type": "none",
+        "properties": {
+          "ports_mapping": [
+            {
+              "name": "Ethernet0",
+              "port_number": 0,
+              "type": "access",
+              "vlan": 1,
+              "ethertype": ""
+            },
+            {
+              "name": "Ethernet1",
+              "port_number": 1,
+              "type": "access",
+              "vlan": 1,
+              "ethertype": ""
+            },
+            {
+              "name": "Ethernet2",
+              "port_number": 2,
+              "type": "access",
+              "vlan": 1,
+              "ethertype": ""
+            },
+            {
+              "name": "Ethernet3",
+              "port_number": 3,
+              "type": "access",
+              "vlan": 1,
+              "ethertype": ""
+            }
+          ]
+        },
+        "x": 0,
+        "y": -95,
+        "z": 1,
+        "symbol": ":/symbols/ethernet_switch.svg",
+        "label": {
+          "text": "MGMT",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        },
+        "port_name_format": "Ethernet{0}"
+      },
+      {
+        "node_id": "4a6cefa9-e292-4a96-87ba-1bae9225a9e1",
+        "name": "MGMT-ATLAS",
+        "node_type": "cloud",
+        "compute_id": "local",
+        "properties": {
+          "ports_mapping": [
+            {
+              "type": "udp",
+              "name": "Atlas local",
+              "port_number": 0,
+              "lport": 18841,
+              "rhost": "127.0.0.1",
+              "rport": 18840
+            }
+          ]
+        },
+        "symbol": ":/symbols/cloud.svg",
+        "x": -170,
+        "y": -120,
+        "z": 1,
+        "label": {
+          "text": "MGMT-ATLAS",
+          "x": 0,
+          "y": -22,
+          "rotation": 0
+        }
+      }
+    ],
+    "links": [
+      {
+        "link_id": "f3953ab1-58af-4ba5-a812-ef23a414660d",
+        "nodes": [
+          {
+            "node_id": "b13e6d8e-d6cb-45bf-8b74-5a6362ef6ad5",
+            "adapter_number": 0,
+            "port_number": 0
+          },
+          {
+            "node_id": "35c0b5bb-144b-48a6-b0ab-41fa6d08b058",
+            "adapter_number": 0,
+            "port_number": 0
+          }
+        ]
+      },
+      {
+        "link_id": "e28fc21e-affa-48c4-bd07-c39a8580156d",
+        "nodes": [
+          {
+            "node_id": "7d7a7b5c-3bc7-43be-9703-c23766b0be63",
+            "adapter_number": 0,
+            "port_number": 0
+          },
+          {
+            "node_id": "35c0b5bb-144b-48a6-b0ab-41fa6d08b058",
+            "adapter_number": 0,
+            "port_number": 1
+          }
+        ]
+      },
+      {
+        "link_id": "3a5a9bde-9263-420e-822d-467773345987",
+        "nodes": [
+          {
+            "node_id": "91ec0e0d-7f97-4ea2-925f-bb1ec8ad9153",
+            "adapter_number": 0,
+            "port_number": 0
+          },
+          {
+            "node_id": "35c0b5bb-144b-48a6-b0ab-41fa6d08b058",
+            "adapter_number": 0,
+            "port_number": 2
+          }
+        ]
+      },
+      {
+        "link_id": "a3e4cefd-b782-42e2-9d24-903b6a40f6a5",
+        "nodes": [
+          {
+            "node_id": "7d7a7b5c-3bc7-43be-9703-c23766b0be63",
+            "adapter_number": 1,
+            "port_number": 0
+          },
+          {
+            "node_id": "bfe4d16b-642a-46ac-8fb9-755a92c722bc",
+            "adapter_number": 0,
+            "port_number": 0
+          }
+        ]
+      },
+      {
+        "link_id": "4fcf5522-6bc5-430d-b1e9-5df454526f6d",
+        "nodes": [
+          {
+            "node_id": "7d7a7b5c-3bc7-43be-9703-c23766b0be63",
+            "adapter_number": 2,
+            "port_number": 0
+          },
+          {
+            "node_id": "91ec0e0d-7f97-4ea2-925f-bb1ec8ad9153",
+            "adapter_number": 2,
+            "port_number": 0
+          }
+        ]
+      },
+      {
+        "link_id": "4265a536-1059-4a2b-aed2-b94c6223a297",
+        "nodes": [
+          {
+            "node_id": "91ec0e0d-7f97-4ea2-925f-bb1ec8ad9153",
+            "adapter_number": 1,
+            "port_number": 0
+          },
+          {
+            "node_id": "85017a6a-5467-475f-b5c7-876bd0ab5fea",
+            "adapter_number": 0,
+            "port_number": 0
+          }
+        ]
+      },
+      {
+        "link_id": "11e9fc97-f0de-4ef7-82ec-d1735ef18e48",
+        "nodes": [
+          {
+            "node_id": "4a6cefa9-e292-4a96-87ba-1bae9225a9e1",
+            "adapter_number": 0,
+            "port_number": 0
+          },
+          {
+            "node_id": "35c0b5bb-144b-48a6-b0ab-41fa6d08b058",
+            "adapter_number": 0,
+            "port_number": 3
+          }
+        ]
+      }
+    ]
+  }
+}

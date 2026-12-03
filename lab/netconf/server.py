@@ -1,10 +1,13 @@
 """Agente de laboratório: NETCONF 1.0 sobre subsistema SSH e kernel Linux."""
 import argparse
 import base64
+from datetime import datetime, timezone
 import itertools
 import json
+import logging
 import os
 from pathlib import Path
+import re
 import socket
 import threading
 from xml.etree import ElementTree as ET
@@ -24,6 +27,27 @@ ET.register_namespace("nc", NC)
 ET.register_namespace("ml", NS)
 
 
+AUDIT = logging.getLogger("atlas.netconf.audit")
+RPC_NAMES = {N(name): name for name in ("get", "get-config", "lock", "unlock", "edit-config",
+                                          "copy-config", "close-session")}
+
+
+def audit(device, sid, event, **fields):
+    record = dict(utc=datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                  serial=device.serial, session_id=sid, event=event)
+    AUDIT.info("%s", json.dumps({**record, **fields}, sort_keys=True))
+
+
+def audit_rpc(device, sid, op, result):
+    # Nomes, filtros, atributos e conteúdo XML recebidos nunca vão para o log.
+    fields = dict(rpc=RPC_NAMES.get(op.tag, "unknown"), result=result)
+    for ds in ("source", "target"):
+        container = op.find(N(ds))
+        if container is not None and len(container) == 1 and container[0].tag in (N("running"), N("startup")):
+            fields[ds] = container[0].tag.split("}")[-1]
+    audit(device, sid, "rpc", **fields)
+
+
 class RpcError(Exception):
     def __init__(self, tag, message, owner=None):
         super().__init__(message)
@@ -32,8 +56,9 @@ class RpcError(Exception):
 
 
 class TransportPolicy(paramiko.ServerInterface):
-    def __init__(self, key):
+    def __init__(self, key, username="mlops"):
         self.key = key
+        self.username = username
         self.ready = threading.Event()
         self.opened = False
 
@@ -41,7 +66,7 @@ class TransportPolicy(paramiko.ServerInterface):
         return "publickey"
 
     def check_auth_publickey(self, username, key):
-        if username == "mlops" and key == self.key:
+        if username == self.username and key == self.key:
             return paramiko.AUTH_SUCCESSFUL
         return paramiko.AUTH_FAILED
 
@@ -174,15 +199,19 @@ class Device:
             return ET.Element(N("ok"))
 
 
-def serve_session(sock, host, client, sid, device):
+def serve_session(sock, host, client, sid, device, username="mlops"):
     transport = paramiko.Transport(sock)
     try:
         transport.add_server_key(host)
-        policy = TransportPolicy(client)
+        policy = TransportPolicy(client, username)
         transport.start_server(server=policy)
         channel = transport.accept(15)
         if channel is None or not policy.ready.wait(10):
             return
+        if not transport.is_authenticated() or transport.get_username() != username:
+            return
+        # A igualdade da conta foi conferida acima. O identificador privado fica fora do log.
+        audit(device, sid, "ssh-authenticated", username="AUTOMACAO_LAB", method="publickey", subsystem="netconf")
         channel.settimeout(90)
         hello = ET.Element(N("hello"))
         caps = ET.SubElement(hello, N("capabilities"))
@@ -211,17 +240,20 @@ def serve_session(sock, host, client, sid, device):
                 if root.tag != N("rpc") or len(root) != 1 or not root.get("message-id"):
                     return
                 reply = ET.Element(N("rpc-reply"), {"message-id": root.get("message-id")})
+                result = "ok"
                 try:
                     reply.append(device.rpc(root[0], sid))
                 except (ValueError, RuntimeError, OSError, KeyError, RpcError) as exc:
                     error = ET.SubElement(reply, N("rpc-error"))
                     tag = exc.tag if isinstance(exc, RpcError) else "invalid-value"
+                    result = tag
                     for k, v in (("error-type", "application"), ("error-tag", tag),
                                  ("error-severity", "error"), ("error-message", str(exc)[:300])):
                         ET.SubElement(error, N(k)).text = v
                     if isinstance(exc, RpcError) and exc.owner is not None:
                         info = ET.SubElement(error, N("error-info"))
                         ET.SubElement(info, N("session-id")).text = str(exc.owner)
+                audit_rpc(device, sid, root[0], result)
                 send(channel, reply)
                 if root[0].tag == N("close-session"):
                     return
@@ -237,7 +269,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("node", choices=("s1", "s2"))
     parser.add_argument("state", type=Path)
+    parser.add_argument("--usuario", default="mlops", help="Conta dedicada ao subsistema NETCONF do laboratório")
     args = parser.parse_args()
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", args.usuario):
+        parser.error("Use um nome de conta de laboratório válido.")
+    AUDIT.setLevel(logging.INFO)
+    AUDIT.addHandler(logging.StreamHandler())
+    AUDIT.propagate = False
     # Garante que um uso direto não renomeie o WSL nem edite a rede externa.
     if os.stat("/proc/self/ns/net").st_ino != os.stat("/run/netns/mlnc-" + args.node).st_ino:
         raise SystemExit("namespace de rede inesperado")
@@ -259,7 +297,7 @@ def main():
                 continue
             def session(conn=sock, n=sid):
                 try:
-                    serve_session(conn, host, client, n, device)
+                    serve_session(conn, host, client, n, device, args.usuario)
                 finally:
                     slots.release()
             threading.Thread(target=session, daemon=True).start()

@@ -8,7 +8,29 @@ O portal Atlas abre em **http://127.0.0.1:5192/** no Windows. A bancada inicia c
 | 5195 | `python -B -m campus.demo` | Mesmo portal, com uma CLI sintética persistente. A faixa **FIXTURE** identifica a sessão. |
 | 5190 | `python -B -m tests.demo_fixture` | Formulário original do desafio com uma caixa simulada em memória. O formulário clássico para IOS usa 5188. |
 
+### Autorizar uma sessão local sem digitar o código
+
+Em uma bancada dedicada, inicie a demonstração com o perfil de pareamento explícito. No Bash Linux da APP, na raiz do clone, ative a venv e escolha uma porta de loopback livre e uma pasta exclusiva no filesystem Linux.
+
+~~~bash
+export CAMPUS_PORT=5241
+export CAMPUS_FIXTURE_DIR="$HOME/.local/state/atlas-sessao-catalogo-5241"
+python -B -m campus.demo --pareamento-local
+~~~
+
+Abra **http://127.0.0.1:5241/** no navegador local. Em **Configuração**, escolha **Running-config integral** e solicite a autorização. A janela mostra uma referência pública. Abra outro terminal local com a mesma venv e o mesmo diretório de estado. Execute:
+
+~~~bash
+CAMPUS_FIXTURE_DIR="$HOME/.local/state/atlas-sessao-catalogo-5241" python -B -m campus.demo --aprovar-sessao
+~~~
+
+Compare a referência exibida pelo terminal com a que você vê no seu navegador. Se coincidirem, responda **s**. A confirmação interativa exige uma única solicitação vigente. Em caso de múltiplas solicitações, feche as janelas que abriu, aguarde a expiração ou forneça ao comando somente a referência pública da sua aba. Cada pedido vale três minutos. A sessão aprovada vale por até oito horas e termina ao reiniciar o processo. Uma nova sessão de navegador requer sua própria confirmação. Mantenha os arquivos privados de autenticação sob o usuário Linux que executa o portal. [Perfis e credenciais de automação](CREDENCIAIS-LAB.md)
+
+O pareamento exige o transporte sintético e um servidor próprio em loopback. O serviço valida o socket aceito, a origem do POST e o token CSRF. A confirmação final ocorre na conta local. Uma conexão que chega por um retransmissor também precisa dessa confirmação. O perfil IOS usa o mecanismo de código privado e os pins SSH cadastrados, inclusive quando o operador o alcança por um túnel autorizado. Os estados e backups da demonstração trazem identificação de simulação.
+
 ### Navegar pela bancada
+
+Consulte o [cadastro de fichas no catálogo](CATALOGO.md) para incluir outros equipamentos na busca do inventário.
 
 Na bancada, a busca do inventário aceita nome, IP de gerência ou número de série. Filtre por função e estado antes de percorrer as páginas. No celular, abra a gaveta do inventário para selecionar outra caixa. A seleção acompanha a bancada, o mapa, a configuração e os backups.
 
@@ -127,7 +149,7 @@ O cadastro pede a série e a **Key Data** pública em hexadecimal, terminada por
 python -B -m campus.app
 ```
 
-O diretório padrão do modo operacional é `~/.local/state/ml-campus/`. O arquivo `operator-code` é gerado na primeira inicialização. Para autorizar uma operação no navegador, consulte o arquivo diretamente numa sessão privada do mesmo usuário Linux e digite o valor no campo **Autorizar**. Na demonstração use o `operator-code` da pasta `ml-campus-fixture`. O código libera a sessão local por 15 minutos para aplicação ou leitura integral; o painel oculta e limpa a saída integral quando solicitado. Prints de evidência devem exibir somente a tela de operação e metadados. [Configuração dos arquivos privados](../campus/settings.py)
+O diretório padrão do modo operacional é `~/.local/state/ml-campus/`. O arquivo `operator-code` é gerado na primeira inicialização. Para autorizar uma operação no navegador, consulte o arquivo diretamente numa sessão privada do mesmo usuário Linux e digite o valor no campo **Autorizar**. Na demonstração iniciada sem o pareamento opcional, use o `operator-code` da pasta `ml-campus-fixture`. O código libera a sessão local por 15 minutos para aplicação ou leitura integral; o painel oculta e limpa a saída integral quando solicitado. Prints de evidência devem exibir somente a tela de operação e metadados. [Configuração dos arquivos privados](../campus/settings.py)
 
 ### Validar, aplicar e guardar a cópia
 

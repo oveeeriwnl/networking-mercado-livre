@@ -118,6 +118,10 @@ class Device:
             if not router:
                 lines.extend([" switchport mode trunk"," switchport trunk allowed vlan "+",".join(map(str,link["allowed_vlans"]))])
             lines += [" no shutdown","!"]
+        if self.node["role"] == "access":
+            for number, admin in ((2, "shutdown"), (3, "no shutdown")):
+                lines.extend([f"interface Ethernet0/{number}", f" description BANCADA-{number}",
+                              " switchport mode access", " switchport access vlan 1", " " + admin, "!"])
         if router:
             lines.extend(["interface Ethernet0/1.901"," encapsulation dot1Q 901",
                           " ip address "+self.node["transit_ip"]+" 255.255.255.248","!",
@@ -131,12 +135,29 @@ class Device:
         result=[]
         for line in self.configuration("running").splitlines():
             if line.startswith("interface "):
-                result.append(line[10:]+" is up, line protocol is up")
+                port = line[10:]
+                state = "up, line protocol is up"
+                if self.node["role"] == "access":
+                    state = {"Ethernet0/2":"administratively down, line protocol is down",
+                             "Ethernet0/3":"down, line protocol is down (notconnect)"}.get(port, state)
+                result.append(port+" is "+state)
             elif line.startswith(" description "):
                 result.append("  Description: "+line[13:])
         return "\n".join(result)
 
+    def find_prompt(self):
+        return self.state["running"]["hostname"] + "#"
+
     def send_command(self,cmd,**kwargs):
+        reply = self.reply(cmd)
+        if kwargs.get("strip_prompt") is False:
+            frame = reply + "\n" + self.find_prompt() if reply else self.find_prompt()
+            return cmd + "\n" + frame if kwargs.get("strip_command") is False else frame
+        return reply
+
+    def reply(self,cmd):
+        if cmd == "terminal length 0":
+            return ""
         cfg=self.state["running"]
         if cmd=="show version":
             return ("Cisco IOS Software, Campus Fixture Software, Version SIMULADA\n"
@@ -157,6 +178,10 @@ class Device:
                 groups.append(f"Name: {short}\nSwitchport: Enabled\nOperational Mode: trunk\n"
                               f"Access Mode VLAN: 1 (default)\nTrunking Native Mode VLAN: 1 (default)\n"
                               f"Trunking VLANs Enabled: {allowed}")
+            if self.node["role"] == "access":
+                for number in (2, 3):
+                    groups.append(f"Name: Et0/{number}\nSwitchport: Enabled\nOperational Mode: down\n"
+                                  "Access Mode VLAN: 1 (default)")
             return "\n\n".join(groups)
         if cmd=="show interfaces":
             return self.telemetry()

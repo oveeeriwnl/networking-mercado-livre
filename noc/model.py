@@ -173,6 +173,21 @@ def desired(before, op):
     return after
 
 
+def desired_transaction(before, operation):
+    """Um lote interno tipado é uma única edição. O portal clássico usa um dict."""
+    if not isinstance(operation, tuple):
+        return desired(before, operation)
+    # Libera os nomes das VLANs participantes para permitir troca de nomes no lote.
+    # A validação de cada item continua em desired e o XML só é criado ao final.
+    after = copy.deepcopy(before)
+    for item in operation:
+        if item["kind"] == "vlan":
+            after["vlans"].pop(str(item["id"]), None)
+    for item in operation:
+        after = desired(after, item)
+    return after
+
+
 def diff(before, after, prefix=""):
     out = []
     for k in sorted(set(before) | set(after)):

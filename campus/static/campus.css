@@ -89,7 +89,7 @@ code, pre, .mono { font-family: var(--mono); }
 .filter-trigger[aria-expanded="true"] { color: var(--accent); }
 .inventory-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; padding-bottom: .85rem; }
 .inventory-filters label { display: grid; min-width: 0; gap: .2rem; font-size: .76rem; }
-.inventory-filters label:last-child { grid-column: 1 / -1; }
+.inventory-filters label:nth-child(n + 3) { grid-column: 1 / -1; }
 .inventory-filters select { width: 100%; font-size: .81rem; }
 .inventory-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .inventory-rows li { min-width: 0; border-bottom: 1px solid #d9ded6; }
@@ -105,6 +105,11 @@ code, pre, .mono { font-family: var(--mono); }
 .asset-icon svg { width: 25px; height: 25px; }
 .asset-row-copy { display: grid; min-width: 0; gap: 1px; }
 .asset-row-copy strong { font-size: .98rem; letter-spacing: -.018em; overflow-wrap: anywhere; }
+.provisioning-note { font-size: .73rem; color: var(--muted); overflow-wrap: anywhere; }
+.catalog-scope { color: var(--muted); font-size: .72rem; }
+.catalog-record { display: grid; gap: .35rem; margin: 0 .35rem .7rem 3rem; }
+.catalog-record dt { font-size: .7rem; color: var(--muted); }
+.catalog-record dd { margin: .1rem 0 0; font-size: .81rem; overflow-wrap: anywhere; }
 .row-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4rem; }
 .row-role { color: var(--role-fg, #465b52); font-size: .76rem; font-weight: 650; }
 .row-meta code { color: #46594f; font-size: .73rem; font-weight: 400; }
@@ -217,3 +222,20 @@ code, pre, .mono { font-family: var(--mono); }
   .pager .icon-button, .inventory-heading .icon-button { min-width: 38px; min-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+
+.context-line { flex-wrap: wrap; }
+.site-field { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; max-width: 100%; }
+.site-field select { max-width: min(62vw, 22rem); }
+.bridge-ports { padding: 1.2rem; display: flex; flex-wrap: wrap; gap: .7rem; }
+.bridge-ports p { color: var(--muted); }
+.bridge-ports button { display: grid; min-width: 7.25rem; padding: .7rem; text-align: left; justify-content: start; }
+.bridge-ports button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.bridge-ports button span { font-size: .77rem; color: var(--muted); }
+
+.port-reading, .port-cli p { margin: .5rem 0; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.port-cli { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .55rem; min-width: 0; }
+.port-cli summary { cursor: pointer; font-weight: 600; }
+.port-cli pre { max-height: 19rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #e7f2ed; background: #16292b; border-radius: 4px; padding: .7rem; }
+.port-cli pre:empty { display: none; }
+.status.stale { color: #745520; border-color: #ceba95; background: #f4eddf; }
+.state-dot.stale { border-color: #8d672b; background: #edd8af; }

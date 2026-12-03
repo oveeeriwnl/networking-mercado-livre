@@ -14,8 +14,10 @@ import tempfile
 
 if __package__:
     from .gns3 import campus_design
+    from .private_state import state_root
 else:
     from gns3 import campus_design
+    from private_state import state_root
 
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("CAMPUS_STATE_DIR", Path.home() / ".local/state/ml-campus"))
@@ -212,11 +214,8 @@ def preflight(s, images):
 
 
 def private():
-    ensure(sys.platform == "linux" and STATE.is_absolute() and STATE == STATE.resolve()
-           and not any((p/".git").exists() for p in [STATE,*STATE.parents]), "estado deve ser diretório Linux privado fora de Git")
     os.umask(0o077)
-    STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
-    ensure(STATE.stat().st_uid == os.getuid() and STATE.stat().st_mode & 0o077 == 0,"confira modo 0700 e proprietário do estado")
+    state_root(STATE)
 
 
 @contextmanager

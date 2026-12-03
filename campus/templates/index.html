@@ -33,7 +33,7 @@
       <a href="#bancada" aria-current="page">Bancada</a><a href="#mapa">Topologia</a>
       <a href="#configuracao">Configuração</a><a href="#backups">Backups</a>
     </nav>
-    <span id="env-name" class="env"><i aria-hidden="true"></i>Local</span>
+    <span id="env-name" class="env"><i aria-hidden="true"></i>Ambiente local</span>
   </header>
   <div class="layout" id="layout">
     <aside id="inventario" class="inventory" aria-labelledby="inventory-heading">
@@ -47,7 +47,9 @@
         <label>Função<select id="role"><option value="">Todas</option></select></label>
         <label>Estado<select id="status"><option value="">Todos</option></select></label>
         <label>Plataforma<select id="platform"><option value="">Todas</option></select></label>
+        <label id="inventory-scope-field" hidden>Uso<select id="inventory-scope"><option value="">Todos</option><option value="target">Automação</option><option value="catalog">Somente catálogo</option></select></label>
       </div>
+      <p role="status" class="notice" id="catalog-notice" hidden></p>
       <ul class="inventory-rows" id="inventory-rows" aria-label="Equipamentos do inventário"></ul>
       <div class="pager" aria-label="Paginação">
         <label>Por página<select id="page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
@@ -60,34 +62,42 @@
     <main id="main" tabindex="-1">
       <div class="context-line">
         <button class="inventory-launch" id="inventory-toggle" type="button" aria-controls="inventario" aria-expanded="true"><svg aria-hidden="true"><use href="#i-list"/></svg>Inventário</button>
-        <span class="breadcrumbs">Campus Cisco <span aria-hidden="true">/</span> <strong id="view-label">Bancada</strong></span>
+        <label class="site-field">Site <select id="site-select" aria-label="Selecionar site"></select></label>
+        <span class="breadcrumbs"><strong id="view-label">Bancada</strong></span>
       </div>
       <p id="fatal" role="alert" class="notice error" hidden></p>
-      <div class="asset-head">
+      <p id="site-empty" role="status" class="empty" hidden></p>
+      <div id="asset-head" class="asset-head">
         <div class="asset-identity">
           <div class="asset-title"><h1 id="unit-name">Carregando…</h1><span id="unit-status" class="status">Desconhecido</span></div>
           <p id="asset-meta" class="asset-meta"></p>
         </div>
         <div class="asset-actions"><button class="primary" id="read" type="button"><svg aria-hidden="true"><use href="#i-read"/></svg>Ler equipamento</button>
+        <button type="button" id="open-cli-shortcut" hidden>Abrir CLI</button>
         <a class="button" id="configure-link" href="#configuracao">Configurar</a></div>
       </div>
-      <div class="source-line"><span id="fixture" class="source-label" hidden>CLI simulada</span><span id="source-name"></span><time id="read-time"></time></div>
+      <div id="source-line" class="source-line"><span id="fixture" class="source-label" hidden>CLI simulada</span><span id="source-name"></span><time id="read-time"></time></div>
       <p class="notice" role="status" id="unit-note"></p>
 
       <section id="bancada" aria-label="Bancada do equipamento">
         <div class="scene-card">
-          <div class="scene-caption"><h2>Chassi</h2><span id="profile-note">Frente ilustrativa</span></div>
+          <div class="scene-caption"><h2 id="scene-title">Chassi</h2><span id="profile-note">Frente ilustrativa</span></div>
           <div class="chassis-wrap" id="studio" data-light="graphite">
             <canvas id="chassis" tabindex="0" role="img" aria-label="Chassi ilustrativo em perspectiva. Arraste para orbitar ou use as setas para girar. Início repõe a vista."></canvas>
             <div id="flat-chassis" hidden></div>
             <div class="view-tools"><button id="rotate" type="button">Girar</button><button id="reset-view" type="button">Repor</button><button id="view-mode" type="button">Vista frontal</button></div>
           </div>
-          <div class="scene-foot"><span>Interfaces lógicas por nome</span><div class="led-legend" aria-label="Legenda dos LEDs"><span><i data-led="up"></i>UP</span><span><i data-led="down"></i>DOWN</span><span><i data-led="admin"></i>Admin down</span><span><i data-led="unknown"></i>Desconhecido</span></div></div>
+          <div id="bridge-ports" class="bridge-ports" aria-label="Interfaces lógicas do bridge" hidden></div>
+          <div id="scene-foot" class="scene-foot"><span id="scene-port-state">Sem leitura de portas</span><div class="led-legend" aria-label="Legenda dos LEDs"><span><i data-led="up"></i>UP</span><span><i data-led="down"></i>DOWN</span><span><i data-led="admin"></i>Admin down</span><span><i data-led="unknown"></i>Desconhecido</span></div></div>
         </div>
         <div class="bench-lower">
           <section class="instrument" aria-labelledby="interface-title"><div class="instrument-head"><h2 id="interface-title" tabindex="-1">Interface</h2><span id="port-count"></span></div>
             <div class="port-choice"><label for="interface-pick">Porta lógica</label><select id="interface-pick"><option value="">Sem leitura</option></select></div>
+            <p id="port-reading" class="port-reading"></p>
             <dl id="interface-info" class="telemetry" aria-live="polite" aria-atomic="true"></dl>
+            <details id="port-cli" class="port-cli" hidden><summary>Trecho CLI da interface</summary>
+              <p id="port-cli-source" role="status"></p><pre id="port-cli-stanza"></pre>
+            </details>
           </section>
           <section class="instrument" aria-labelledby="identity-title"><div class="instrument-head"><h2 id="identity-title">Identidade</h2></div><dl id="specs" class="identity-list"></dl></section>
         </div>

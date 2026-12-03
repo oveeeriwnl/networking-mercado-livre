@@ -1,5 +1,6 @@
+import { pendingCisco } from "./provisioning.js";
 const ns = "http://www.w3.org/2000/svg";
-const roleNames = {core:"Núcleo", access:"Acesso", router:"Roteador"};
+const roleNames = {core:"Núcleo", access:"Acesso", router:"Roteador", switch:"Switch"};
 const knownTypes = {
   ethernet:"Et", eth:"Et", et:"Et", fastethernet:"Fa", fa:"Fa",
   gigabitethernet:"Gi", gi:"Gi", tengigabitethernet:"Te", te:"Te",
@@ -37,7 +38,8 @@ function collectLinks(devices, declarations, reads) {
   const links = new Map();
   function merge(raw, source) {
     const a = localDevice(raw.a, devices, reads), b = localDevice(raw.b, devices, reads);
-    const link = {...raw, a:String(a?.id ?? raw.a), b:String(b?.id ?? raw.b)};
+    if (!a || !b) return;
+    const link = {...raw, a:String(a.id), b:String(b.id)};
     const key = identity(link);
     if (!links.has(key)) links.set(key, {...link, key, sources:new Set()});
     links.get(key).sources.add(source);
@@ -82,6 +84,8 @@ function linkState(ends) {
   return "Estado do enlace desconhecido";
 }
 function reading(node, reads, fixture) {
+  const pending = pendingCisco(node, reads.get(String(node.id)));
+  if (pending) return pending.status + " · " + pending.image;
   if (reads.has(String(node.id))) return fixture ? "Leitura simulada" : "Leitura disponível";
   if (["offline","unavailable","indisponível","indisponivel"].includes(clean(node.status))) return "Leitura indisponível";
   return "Estado desconhecido";
@@ -122,18 +126,21 @@ function symbol(role) {
   return group;
 }
 function layout(devices, available) {
-  const levels = [
+  let levels = [
     devices.filter(n => n.role === "router"), devices.filter(n => n.role === "core"),
     devices.filter(n => !["router","core"].includes(n.role))
   ];
+  levels = levels.filter(row => row.length);
+  if (levels.length === 1 && devices.length === 2) levels = devices.map(n => [n]);
   const compact = available < 570;
   const box = compact ? 118 : 158, h = 52, height = 368;
-  const width = Math.max(available, Math.max(...levels.map(row => row.length)) * (box + 20) + 24);
+  const width = Math.max(available, Math.max(0, ...levels.map(row => row.length)) * (box + 20) + 24);
   const mid = width / 2, spread = Math.min(width - box - 24, compact ? width * .58 : width * .61, 720);
   const pos = new Map();
   levels.forEach((row,i) => row.forEach((n,j) => {
     const x = row.length === 1 ? mid : mid - spread / 2 + j * spread / (row.length - 1);
-    pos.set(String(n.id),{x,y:[45,176,309][i]});
+    const y = levels.length === 3 ? [45,176,309][i] : levels.length === 2 ? [98,258][i] : 176;
+    pos.set(String(n.id),{x,y});
   }));
   return {width, height, box, h, pos, compact};
 }
@@ -209,6 +216,8 @@ export function topology({nodes,links,loopback,selected,snapshots,select,openBen
       labels.append(tag("h3",target.name));
       head.append(tag("p",reading(target,reads,isFixture),"topo-source"));
       const data = [["Função",roleNames[target.role] || target.role],["Gerência declarada",target.ip,true]];
+      const pending = pendingCisco(target, reads.get(String(target.id)));
+      if (pending) data.push(["Plataforma prevista",target.platform],["Matrícula SSH",pending.unprovisioned ? "Pendente" : "Configurada"]);
       const lo = loopback();
       if (String(lo?.node) === String(target.id)) data.push([(lo.interface || "Loopback")+" declarada",lo.prefix || lo.address,true]);
       const open = tag("button","Abrir bancada");
@@ -258,14 +267,17 @@ export function topology({nodes,links,loopback,selected,snapshots,select,openBen
     for (const n of devices) {
       const hasLoopback = String(loopback()?.node) === String(n.id);
       const role = roleNames[n.role] || n.role;
-      const subtitle = hasLoopback ? role + " · " + shortPort(loopback().interface || "Loopback") : role;
+      const pending = pendingCisco(n, reads.get(String(n.id)));
+      const subtitle = pending ? (pending.unprovisioned ? pending.status : reads.has(String(n.id)) ? "Sem identidade" : "Sem coleta")
+        : hasLoopback ? role + " · " + shortPort(loopback().interface || "Loopback") : role;
       const label = [n.name,roleNames[n.role],reading(n,reads,isFixture)].filter(Boolean).join(", ");
       fragment.append(deviceShape(n,lookup(n.id),dims,!activeEdge && String(n.id) === selectedId,label,subtitle,() => chooseNode(n.id)));
     }
     graph.setAttribute("viewBox","0 0 "+dims.width+" "+dims.height);
     graph.style.width = Math.round(dims.width*scale)+"px"; graph.style.height = Math.round(dims.height*scale)+"px";
     graph.replaceChildren(fragment);
-    byId("topo-summary").textContent = devices.length+" equipamentos · "+all.length+" enlaces";
+    byId("topo-summary").textContent = devices.length + (devices.length === 1 ? " equipamento" : " equipamentos")
+      + " · " + all.length + (all.length === 1 ? " enlace" : " enlaces");
     byId("topo-observed-label").textContent = isFixture ? "CDP/LLDP simulado" : "CDP/LLDP observado";
     byId("topo-options").replaceChildren(...devices.map(n => new Option(n.name,n.name)));
     byId("scale").textContent = Math.round(scale*100)+"%";

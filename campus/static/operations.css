@@ -116,3 +116,7 @@
 @media (prefers-reduced-motion: reduce) {
   .op-page *, .op-dialog * { scroll-behavior: auto; }
 }
+
+#device-console { width: min(52rem, 94vw); max-height: 86dvh; box-sizing: border-box; }
+#console-output { max-height: 51dvh; white-space: pre; overflow: auto; }
+#console-command { font-family: var(--mono, monospace); max-width: 100%; }

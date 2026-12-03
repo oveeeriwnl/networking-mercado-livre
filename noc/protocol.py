@@ -67,6 +67,12 @@ def session(target):
             pass
 
 
+def session_id(cli):
+    """Identificador público da sessão NETCONF anunciado no hello do servidor."""
+    value = str(getattr(cli, "session_id", ""))
+    return int(value) if value.isascii() and value.isdigit() and 1 <= len(value) <= 10 else None
+
+
 def call(cli, rpc, name, **params):
     label = name.replace("_", "-")
     ds = params.get("target", params.get("source", ""))
@@ -115,7 +121,9 @@ def read(target):
         return snapshot(cli, [], caps, target)
 
 
-def identity_guard(snap):
+def identity_guard(snap, *, require_serial=False):
+    if require_serial and snap["state"]["identity_match"] is not True:
+        raise ProtocolError("identidade", "A leitura não confirma o identificador virtual cadastrado.", snap["rpc"])
     if snap["state"]["identity_match"] is False:
         raise ProtocolError("identidade", "Serial declarado difere do coletado. Revise o cadastro antes de escrever.", snap["rpc"])
 
@@ -133,6 +141,10 @@ def preview(target, operation):
 
 
 def verify(before, wanted, current, operation):
+    if isinstance(operation, tuple):
+        rows = {row["path"]: row for item in operation
+                for row in verify(before, wanted, current, item)}
+        return [rows[path] for path in sorted(rows)]
     # Também verifica o valor pedido quando o delta já era vazio.
     def path_value(tree, path):
         value = tree
@@ -168,12 +180,12 @@ def tree_value(node):
     return (node.tag, sorted(node.attrib.items()), value if (not children or value.strip()) else "", children)
 
 
-def transaction(cli, caps, target, operation, revision):
+def transaction(cli, caps, target, operation, revision, *, save=True):
     capabilities = {v.split("?")[0] for v in caps}
     candidate = BASE+"candidate:1.0" in capabilities
     rollback = BASE+"rollback-on-error:1.0" in capabilities
     validate = any(v in capabilities for v in (BASE+"validate:1.1", BASE+"validate:1.0"))
-    if BASE+"startup:1.0" not in capabilities or not (candidate or (BASE+"writable-running:1.0" in capabilities and rollback)):
+    if (save and BASE+"startup:1.0" not in capabilities) or not (candidate or (BASE+"writable-running:1.0" in capabilities and rollback)):
         raise ProtocolError("capacidade", "A operação requer startup e candidate ou writable-running com rollback-on-error.")
     edit_ds = "candidate" if candidate else "running"
     rpc = []
@@ -184,29 +196,30 @@ def transaction(cli, caps, target, operation, revision):
     checks = []
     recovery = ""
     try:
-        stores = ["running", "candidate", "startup"] if candidate else ["running", "startup"]
+        stores = ["running"] + (["candidate"] if candidate else []) + (["startup"] if save else [])
         for name in stores:
             call(cli, rpc, "lock", target=name)
             locks.append(name)
         snap = snapshot(cli, rpc, caps, target, strict=True)
         before = snap["config"]
-        identity_guard(snap)
+        identity_guard(snap, require_serial=bool(target.get("require_serial")))
         if not isinstance(revision, str) or not revision.isascii() or not hmac.compare_digest(snap["revision"], revision):
             raise ProtocolError("obsoleto", "A configuração mudou após a prévia. Atualize e gere outra prévia.")
-        wanted = model.desired(before, operation)
+        wanted = model.desired_transaction(before, operation)
         delta = model.diff(before, wanted)
         if candidate:
             full_running = call(cli, rpc, "get_config", source="running").data_ele
             full_candidate = call(cli, rpc, "get_config", source="candidate").data_ele
             if tree_value(full_running) != tree_value(full_candidate):
                 raise ProtocolError("candidate_ocupada", "Há alterações pendentes na candidate. Preserve-as e coordene o commit.")
-        old_startup = configuration(cli, rpc, "startup", strict=True)
-        # copy-config persiste todo o running. Preserve mudanças anteriores fora do pedido.
-        old_drift = model.diff(old_startup, before)
-        managed = {c["path"] for c in verify(before, wanted, before, operation)}
-        foreign = [s for s in old_drift if s["path"] not in managed]
-        if foreign:
-            raise ProtocolError("startup_divergente", "O startup diverge do running fora do pedido. Confira a alteração pendente.")
+        if save:
+            old_startup = configuration(cli, rpc, "startup", strict=True)
+            # copy-config persiste todo o running. Preserve mudanças anteriores fora do pedido.
+            old_drift = model.diff(old_startup, before)
+            managed = {c["path"] for c in verify(before, wanted, before, operation)}
+            foreign = [s for s in old_drift if s["path"] not in managed]
+            if foreign:
+                raise ProtocolError("startup_divergente", "O startup diverge do running fora do pedido. Confira a alteração pendente.")
         if delta:
             phase = "edicao"
             edit_sent = True
@@ -229,6 +242,10 @@ def transaction(cli, caps, target, operation, revision):
         checks = verify(before, wanted, observed, operation)
         if not all(c["ok"] for c in checks):
             raise ProtocolError("divergencia", "A releitura do running diverge do estado solicitado.")
+        if not save:
+            return dict(status="ok", message="Running validado.", before=before, expected=wanted,
+                        observed=observed, checks=checks, state=after["state"], delta=delta,
+                        rpc=rpc, recovery="", revision=after["revision"], startup=None)
         phase = "persistencia"
         if old_startup != wanted:
             call(cli, rpc, "copy_config", source="running", target="startup")

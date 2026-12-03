@@ -14,6 +14,32 @@ import server
 
 
 class Safety(unittest.TestCase):
+    def test_audit_includes_only_rpc_metadata(self):
+        device = mock.Mock(serial="ML-LNX-001")
+        op = server.ET.Element(server.N("edit-config"), {"private": "omit-this-attribute"})
+        server.ET.SubElement(server.ET.SubElement(op, server.N("target")), server.N("running"))
+        server.ET.SubElement(op, server.N("config")).text = "omit-this-content"
+        unknown = server.ET.Element("{urn:arbitrary}omit-this-name")
+        with self.assertLogs(server.AUDIT, level="INFO") as logs:
+            server.audit_rpc(device, 12, op, "ok")
+            server.audit_rpc(device, 12, unknown, "operation-not-supported")
+        first, second = [json.loads(record.getMessage()) for record in logs.records]
+        self.assertEqual(first["target"], "running")
+        self.assertEqual(first["rpc"], "edit-config")
+        self.assertEqual(first["session_id"], 12)
+        self.assertEqual(first["serial"], device.serial)
+        self.assertEqual(second["rpc"], "unknown")
+        self.assertNotIn("omit-this", str(logs.output))
+
+    def test_netconf_user_is_key_bound(self):
+        key = object()
+        policy = server.TransportPolicy(key, "lab-test")
+        self.assertEqual(policy.get_allowed_auths("lab-test"), "publickey")
+        self.assertEqual(policy.check_auth_publickey("lab-test", key), server.paramiko.AUTH_SUCCESSFUL)
+        self.assertEqual(policy.check_auth_publickey("other", key), server.paramiko.AUTH_FAILED)
+        self.assertEqual(policy.check_auth_publickey("lab-test", object()), server.paramiko.AUTH_FAILED)
+        self.assertFalse(policy.check_channel_subsystem_request(None, "shell"))
+
     def test_state_unknown_dormant_down(self):
         for kernel, expected in (("UP","up"), ("DOWN","down"), ("LOWERLAYERDOWN","down"),
                                  ("UNKNOWN","unknown"), ("DORMANT","dormant"), ("TESTING","unknown")):

@@ -205,7 +205,7 @@ class IOSDriverTests(unittest.TestCase):
             return original(device,cmd,**kw)
         with patch.object(demo_device.Device,"send_command",readonly):
             data=ios.read_source(self.t,"startup")
-        self.assertEqual(trace,["show version","show startup-config","show vlan brief"])
+        self.assertEqual(trace,["show version","terminal length 0","show startup-config","show vlan brief"])
         self.assertIsNone(data["operational_vlans"])
         self.assertEqual(data["vlans"]["20"],"VOZ_ANTIGA")
         self.assertTrue(data["content"].endswith("\nend"))
@@ -286,3 +286,183 @@ class IOSDriverTests(unittest.TestCase):
         preview=ios.prepare(self.t,request)
         self.assertEqual(preview["patch"],[])
         self.assertTrue(ios.apply(self.t,request,preview["revision"],True)["saved"])
+
+    def test_console_e_portas_observadas_da_mesma_caixa(self):
+        for target in self.targets.values():
+            for cid in ("version","interfaces","running"):
+                output = ios.console(target,cid)
+                self.assertEqual(output["evidence_type"],"fixture")
+                self.assertEqual(output["prompt"],target["name"]+"#")
+                self.assertEqual(output["serial"],target["expected_serial"])
+                self.assertEqual(output["command"],ios.COMMANDS[cid])
+            self.assertEqual(ios.read(target)["platform"],"Cisco IOS")
+        for cid in ("show running-config | redirect tftp:", {}, "vlans"):
+            with self.assertRaises(ios.IOSFault):
+                ios.console(self.targets["r1"],cid)
+        raw = ios.console(self.t,"running")["content"]
+        for port, admin in (("Ethernet0/2","down"), ("Ethernet0/3","up")):
+            detail = ios.interface_detail(self.t,port)
+            self.assertEqual(detail["interface"],port)
+            self.assertEqual((detail["admin"],detail["oper"],detail["mode"],detail["access_vlan"]),(admin,"down","access",1))
+            self.assertIn(detail["stanza"]+"\n!",raw)
+        with self.assertRaises(ios.IOSFault):
+            ios.interface_detail(self.t,"Ethernet0/99")
+        self.assertNotIn("stanza",ios.read(self.t)["interfaces"]["Ethernet0/2"])
+        router = ios.interface_detail(self.targets["r1"],"Loopback0")
+        self.assertEqual((router["mode"],router["ipv4"]),("routed",json.loads(demo_device.SCENARIO.read_text())["loopback"]["address"]+"/32"))
+
+    def test_captura_privada_integral_em_duas_conexoes_e_download(self):
+        from hashlib import sha256
+        from campus import archive
+        self.enterContext(patch.dict(os.environ, CAMPUS_STATE_DIR=str(self.folder/"arquivo")))
+        target = dict(self.t, fixture=True, evidence_type="fixture")
+        extra = ("\nbanner motd ^C\nend\nACCESS-01#\nhostname FALSO\ninterface Ethernet0/2\n"
+                 "Frase literal --More-- no banner ^C\n" + "\n".join("! Texto externo ao formulário " + str(n)
+                 for n in range(5500)) + "\nip access-list standard BANCA\n permit 192.0.2.1\n!\n")
+        original = demo_device.Device.configuration
+        def large(device, source):
+            return original(device,source).removesuffix("\nend") + extra + "end"
+        with patch.object(demo_device.Device,"configuration",large):
+            before = self.open.call_count
+            meta = archive.capture(target,"running")
+            self.assertEqual(self.open.call_count-before, 2)
+            self.assertTrue(meta["independently_verified"])
+            name, data, receipt = archive.download(target,meta["id"])
+            self.assertEqual(receipt, meta)
+            self.assertIn("ACCESS-01_",name)
+            independent = ios.console(target,"running")["content"].encode()
+            self.assertEqual(data,independent)
+            self.assertGreater(len(data),100000)
+            self.assertEqual(meta["bytes"],len(data))
+            self.assertEqual(meta["sha256"],sha256(data).hexdigest())
+            self.assertNotIn("content",meta)
+            self.assertIn(b"ip access-list standard BANCA",data)
+            with self.assertRaises(archive.ArchiveError):
+                archive.download(dict(self.targets["access-02"],fixture=True,evidence_type="fixture"),meta["id"])
+            startup = archive.capture(target, "startup")
+            name, content, receipt = archive.download(target, startup["id"])
+            self.assertTrue(name.endswith("_startup.cfg"))
+            self.assertEqual(receipt, startup)
+            self.assertEqual(archive.digest(content), startup["sha256"])
+
+    def test_falhas_de_canal_e_instabilidade_preservam_backup(self):
+        from campus import archive
+        self.enterContext(patch.dict(os.environ, CAMPUS_STATE_DIR=str(self.folder/"arquivo")))
+        target = dict(self.t, fixture=True, evidence_type="fixture")
+        original = demo_device.Device.send_command
+        valid = archive.capture(target, "running")
+        for category, mutate in (
+            ("prompt",lambda s:s.removesuffix("ACCESS-01#")),
+            ("prompt",lambda s:s.removesuffix("ACCESS-01#")+"OUTRO#"),
+            ("incompleto",lambda s:s.replace("\nend\n","\n")),
+            ("incompleto",lambda s:s.replace("\nend\n","\nbanner motd ^C\nend\n")),
+            ("incompleto",lambda s:s.replace("show running-config\n","show running-config\nCurrent configuration : 9999999 bytes\n",1)),
+            ("paginacao",lambda s:s.replace("\nend\n","\n --More-- \nend\n")),
+            ("instavel",lambda s:s.replace("\nend\n","\n! Alteração concorrente\nend\n")),
+            ("timeout",None),("conexao",None)):
+            calls = []
+            def broken(device,cmd,**kwargs):
+                raw = original(device,cmd,**kwargs)
+                if cmd == "show running-config":
+                    calls.append(cmd)
+                    if len(calls)==2:
+                        if category == "timeout":
+                            raise TimeoutError("DADO-PRIVADO")
+                        if category == "conexao":
+                            raise EOFError("DADO-PRIVADO")
+                        return mutate(raw)
+                return raw
+            with self.subTest(category=category), patch.object(demo_device.Device,"send_command",broken):
+                with self.assertRaises((ios.IOSFault,archive.ArchiveError)) as err:
+                    archive.capture(target,"running")
+                self.assertEqual(err.exception.status,category)
+                self.assertNotIn("DADO-PRIVADO",str(err.exception))
+                self.assertEqual(archive.download(target,valid["id"])[2],valid)
+        self.assertEqual(archive.list_backups(target),[valid])
+
+    def test_netmiko_instalado_canal_fragmentado_banner_e_utf8(self):
+        # Exercita a implementação de send_command/read_until_pattern instalada:
+        # o único substituto é a chegada dos bytes que viriam de Paramiko.
+        from netmiko import ConnectHandler
+
+        class Channel:
+            def __init__(self):
+                self.remote_conn = self
+                self.packets = []
+                self.pause = False
+
+            def write_channel(self, value):
+                command = value.strip()
+                if command == "terminal length 0":
+                    self.packets = [b"terminal length 0\r\nACCESS-01#"]
+                elif command == "show running-config":
+                    self.packets = [
+                        b"show running-config\r\nhostname ACCESS-01\r\nbanner motd ^C\r\nend\r\nACCESS-01#",
+                        b"\r\nEste prompt pertence ao banner.\r\n^C\r\nvlan 50\r\n name VLAN_SEGURAN\xc3",
+                        b"\x87A\r\n!\r\nend\r\nACCESS-01#",
+                    ]
+                else:
+                    raise AssertionError("Consulta adicional inesperada.")
+
+            def recv_ready(self):
+                if self.pause:
+                    self.pause = False
+                    return False
+                return bool(self.packets)
+
+            def recv(self, size):
+                self.pause = True
+                return self.packets.pop(0)
+
+        connection = ConnectHandler(host="127.0.0.1", device_type="cisco_ios", auto_connect=False)
+        connection.channel = ios.sw.Utf8Channel(Channel())
+        with patch.object(connection, "find_prompt", return_value="ACCESS-01#"):
+            body, host, prompt = ios.fresh_config(connection, "running")
+        self.assertEqual((host, prompt), ("ACCESS-01","ACCESS-01#"))
+        self.assertIn("\nend\nACCESS-01#\nEste prompt pertence ao banner.\n^C\n", body)
+        self.assertTrue(body.endswith("\n name VLAN_SEGURANÇA\n!\nend"))
+
+    def test_banner_nao_cria_vlan_svi_interface_nem_prova_de_startup(self):
+        from campus import archive
+        marker = ("banner motd ^C\nTrecho de exemplo literal:\nCurrent configuration : 9999999 bytes\n"
+                  "hostname FALSO\nvlan 555\n name SO_NO_BANNER\ninterface Vlan555\n shutdown\n^C\n")
+        original = demo_device.Device.configuration
+        def with_banner(device, source):
+            import re
+            text = original(device,source)
+            if source == "startup":
+                text = re.sub(r"(?m)^vlan 555\n name [^\n]+\n!\n", "", text)
+            return text.replace("version 17.12\n","version 17.12\n"+marker)
+        req = {"vlans":[{"id":555, "name":"SO_NO_BANNER"}]}
+        with patch.object(demo_device.Device,"configuration",with_banner):
+            live = ios.read_source(self.t, "running")
+            self.assertIn(marker, live["content"])
+            self.assertEqual(live["hostname"], self.t["name"])
+            fields = archive.fields(live["content"], None)
+            self.assertNotIn("/config/vlans/555/name", fields)
+            self.assertNotIn("/config/interfaces/Vlan555", fields)
+            plan = ios.prepare(self.t,req)
+            self.assertIn("vlan 555",plan["patch"])
+            with self.assertRaises(ios.IOSFault) as err:
+                ios.apply(self.t,req,plan["revision"],save=True)
+            self.assertEqual(err.exception.status,"save")
+            self.assertNotIn("555",ios.read_source(self.t,"startup")["vlans"])
+            self.assertEqual(ios.read_source(self.t,"running")["vlans"]["555"],"SO_NO_BANNER")
+            self.assertNotEqual(ios.unmanaged_config(live["content"],"NOME",{555:"SO_NO_BANNER"}),
+                                ios.unmanaged_config(live["content"].replace("hostname FALSO","hostname NOVO"),
+                                                     "NOME",{555:"SO_NO_BANNER"}))
+
+    def test_persistencia_exige_prompt_do_startup(self):
+        original=demo_device.Device.send_command
+        def truncated(device,cmd,**params):
+            reply=original(device,cmd,**params)
+            if cmd == "show startup-config":
+                self.assertFalse(params["strip_prompt"])
+                self.assertFalse(params["strip_command"])
+                return reply.removesuffix(device.find_prompt())
+            return reply
+        plan = ios.prepare(self.t, REQUEST)
+        with patch.object(demo_device.Device,"send_command",truncated), self.assertRaises(ios.IOSFault) as err:
+            ios.apply(self.t, REQUEST, plan["revision"], save=True)
+        self.assertEqual(err.exception.status, "save")
+        self.assertIn("VLAN_SEGURANÇA", ios.read_source(self.t,"running")["vlans"].values())

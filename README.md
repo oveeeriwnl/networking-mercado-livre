@@ -1,12 +1,15 @@
 # Atlas Campus · Laboratório Networking Mercado Livre
 
-A demonstração principal usa **dois switches Linux**. O painel Flask lê e configura as bridges pelo subsistema NETCONF sobre SSH. Dois hosts nas extremidades permitem verificar a VLAN 20 nos quadros que atravessam o tronco. O roteiro da banca começa na console de um projeto GNS3 isolado e usa endereços internos aos convidados. A matrícula usa as chaves públicas lidas nos consoles de cada nó. [Montagem da demonstração Linux](docs/GNS3-LINUX.md) · [Relatório de aceite GNS3](docs/ACEITE-GNS3.md)
+No Windows, use **Abrir Atlas Banca** para iniciar a sessão no Chrome e chegar à **Bancada** em `http://127.0.0.1:5241/#bancada`. Ao digitar o endereço direto num perfil sem sessão, o Atlas apresenta a entrada da própria aplicação. A chave de automação e a chave de host conferida ficam no backend. [Preparar a entrada local](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
+
+Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. Os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A operação em IOS aguarda mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)
 
 | Trilha | O que a banca pode verificar |
 |---|---|
-| **Principal · Linux funcional** | Em GNS3 Server 2.2.61, o painel `noc.app` configurou S1 e S2 por NETCONF/SSH. A e B tiveram 2/2 respostas em cada sentido. No tronco, os 32 quadros capturados tinham a tag 20. Dois ARPs com tag 4093 chegaram ao acesso e zero ao tronco. O ensaio anterior em namespaces Linux tem registro próprio. [Captura e contadores no WSL](lab/netconf/EVIDENCIAS.md) · [Aceite GNS3](docs/ACEITE-GNS3.md) |
+| **Ensaio operacional — Atlas Campus com Linux** | Coleta, prévia, aplicação e releitura pelo modelo `ml-linux-switch` via NETCONF/SSH. O console do S1 permite conferir o que chegou ao kernel. Em **Backups**, crie a cópia e clique em **Baixar backup** junto ao recibo. Cada linha do histórico baixa o arquivo daquela execução. [Operação e evidência](docs/BANCA.md) |
+| **Ensaio anterior — painel NOC com Linux** | O cliente HTTP na VM APP exercitou a prévia e a aplicação pelo Flask `noc.app` em S1/S2 no GNS3 Server 2.2.61. Uma verificação independente releu as quatro cópias após a interrupção do primeiro coletor. A e B responderam 2/2 em cada sentido. O tronco transportou 32 quadros com tag 20. Dois ARPs com tag 4093 chegaram ao acesso e zero ao tronco. [Aceite GNS3](docs/ACEITE-GNS3.md) · [Ensaio em namespaces](lab/netconf/EVIDENCIAS.md) |
 | **Parte 1 do PDF · switch Cisco** | O formulário original em `app.py` usa Netmiko/SSH e compara VLANs e hostname relidos do IOS. Um único switch L2 autorizado e a máquina APP bastam para o formulário. O roteiro acrescenta dois hosts para testar a VLAN 20. A prova no IOS aguarda imagem autorizada para o compute da banca. [Roteiro mínimo Cisco](docs/GNS3-DESAFIO.md) |
-| **Campus Cisco ampliado** | CORE-01, ACCESS-01, ACCESS-02 e R1, com gerência separada e teste da Loopback0. O Atlas mostra configuração, inventário, topologia e histórico privado por caixa. Sua demonstração com CLI sintética permite ensaiar a interface. Os resultados de IOS têm critérios próprios. [Montagem dos quatro nós](docs/GNS3.md) · [Recibo da demonstração sintética](docs/ENSAIO-CAMPUS.md) |
+| **Campus Cisco ampliado** | CORE-01, ACCESS-01, ACCESS-02 e R1, com gerência separada e teste da Loopback0. O Atlas mostra configuração, inventário, topologia e histórico privado por caixa. Sua demonstração com CLI sintética permite ensaiar a interface. Os resultados de IOS têm critérios próprios. [Site Demo Cisco e critérios de aceite](docs/SITE-DEMO-CISCO.md) · [Montagem GNS3](docs/GNS3.md) · [Demonstração sintética](docs/ENSAIO-CAMPUS.md) |
 
 O PDF admite switch Cisco real ou simulado na página 2 e cita GNS3 ou Packet Tracer na página 6. A demonstração Linux tem evidência de rede própria. O aceite Cisco exige a sessão SSH, a CLI e a persistência do NOS escolhido. [Checklist por requisito](docs/CHECKLIST-PDF.md) · [Matriz e evidências](docs/MATRIZ-ACEITE.md)
 
@@ -27,11 +30,22 @@ Backups do app  → ~/.local/state/networking-mercado-livre/backups/
 
 O navegador usa o encaminhamento de localhost do WSL. Só o processo Python abre SSH. O destino, a chave de host e as credenciais ficam no servidor. O bootstrap prepara `SW-BOOT` e deixa para o formulário a criação das três VLANs. O hostname desejado `SWITCH-AUTOMATIZADO` usa letras e hífen. O exemplo `SWITCH_AUTOMATIZADO` da p. 2 contém sublinhado. A confirmação do nome na imagem escolhida virá da releitura do IOS. As VLANs padrão são `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. A comparação é exata e distingue caixa, `Ç` e `C`.
 
-O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. O método da primeira entrega usou WSL. A demonstração principal atual usa o projeto Linux no GNS3. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
+O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. O método da primeira entrega usou WSL. A prova Linux no GNS3 tem reprodução própria. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
 
 ## Começar por um clone limpo
 
-Descompacte `Atlas-GNS3-portabilidade.zip` num diretório novo. No terminal da banca, dentro da pasta extraída, use Git para recuperar o histórico. Os comandos abaixo servem tanto para Bash quanto para PowerShell.
+**Clone público.** Na pasta de trabalho da banca, use Bash ou PowerShell.
+
+```text
+git clone --single-branch --branch main https://github.com/oveeeriwnl/networking-mercado-livre.git atlas-campus
+cd atlas-campus
+git rev-parse HEAD
+git status --short
+```
+
+O último comando deve retornar vazio. Para conferir a revisão publicada, siga o [teste de acesso público](#verificar-a-entrega-pública).
+
+**Bundle offline.** Descompacte o ZIP da entrega num diretório novo. Use `atlas-campus.bundle` e `REVISAO.txt` do pacote de versão. A montagem do projeto GNS3 neutro segue no guia próprio abaixo. No terminal da banca, dentro da pasta extraída, use Git para recuperar o histórico. Os comandos abaixo servem tanto para Bash quanto para PowerShell.
 
 ```text
 git clone --branch main ./atlas-campus.bundle atlas-campus
@@ -41,7 +55,7 @@ git fsck --full
 git status --short
 ```
 
-Compare o SHA com `REVISAO.txt` da entrega. O último comando deve terminar sem listar mudanças. Se o bundle estiver em outra pasta, passe seu caminho a `git clone`. Para a demonstração principal, siga a criação da mídia e a importação do projeto no [guia Linux](docs/GNS3-LINUX.md). A [variante para navegador](docs/GNS3-NAVEGADOR.md) abre o mesmo Flask em uma porta de loopback escolhida pela banca, inclusive via túnel SSH para um compute remoto. Para o formulário da Parte 1, siga o [guia de SSH e bootstrap do Cisco](docs/GNS3-DESAFIO.md).
+Compare o SHA com `REVISAO.txt` da entrega. O último comando deve terminar sem listar mudanças. Se o bundle estiver em outra pasta, passe seu caminho a `git clone`. Para o Atlas Campus no site Linux, siga o [roteiro da banca](docs/BANCA.md). O [guia da montagem GNS3](docs/GNS3-LINUX.md) explica a mídia e a topologia Linux. O [ensaio de navegador do painel NOC](docs/GNS3-NAVEGADOR.md) documenta a aplicação anterior. O [guia Cisco](docs/GNS3-DESAFIO.md) cobre o formulário da Parte 1 e seu bootstrap SSH.
 
 **Testes locais do formulário original, sem equipamento.** Em um Linux com Python 3.11 ou posterior, suporte a venv e pip, execute da raiz do clone:
 
@@ -55,7 +69,7 @@ python -B -m unittest discover -s tests -v
 
 Espere `No broken requirements found` e `OK`. Para diagnosticar importações, confira `which python`, `python --version` e `python -m pip show Flask Netmiko`. Se a árvore estiver em mídia somente leitura, forneça a `venv` um caminho gravável e use-o no comando `source`.
 
-Em uma console Linux local com essa venv ativa, `python -m tests.demo_fixture` inicia o formulário clássico com CLI simulada. O terminal informa a URL. `python -B -m campus.demo` inicia a simulação separada do Atlas. O campus operacional abre com `python -B -m campus.app` depois de preparar e matricular as caixas pelo console. Nas simulações, os dados de equipamentos são sintéticos. [Operação do campus e backups](docs/CAMPUS.md)
+Em uma console Linux local com essa venv ativa, `python -m tests.demo_fixture` inicia o formulário clássico com CLI simulada. O terminal informa a URL. `python -B -m campus.demo` inicia a simulação separada do Atlas. O campus com perfil IOS abre com `python -B -m campus.app` depois de preparar e matricular as caixas pelo console. Nas simulações, os dados de equipamentos são sintéticos. [Operação e sessão local do Atlas](docs/CAMPUS.md) · [Credenciais da automação](docs/CREDENCIAIS-LAB.md) · [Catálogo de consulta](docs/CATALOGO.md) · [Ensaio de sessão, catálogo e chassi](docs/ENSAIO-SESSAO-CATALOGO.md)
 
 ## Montar o cenário clássico com IOS
 
@@ -142,12 +156,12 @@ Para recuperar uma execução parcial, identifique o `_antes.json` pelo horário
 
 | PDF | Implementação | Evidência e situação |
 |---|---|---|
-| p. 2 · Git e frontend editável | `app.py`, `templates/index.html`, `static/lab.css` | Git local e formulário verificados. [Captura real](docs/formulario.jpg). URL pública após publicação pelo candidato |
+| p. 2 · Git e frontend editável | `app.py`, `templates/index.html`, `static/lab.css` | Repositório e formulário verificados. [Captura real](docs/formulario.jpg) · [GitHub público](https://github.com/oveeeriwnl/networking-mercado-livre) |
 | pp. 2–3 · hostname e VLANs | `switch_ops.py`, `lab/` | Antes/depois e idempotência com fixture. CLI e SSH no IOS pendentes. [Valores observados](docs/EVIDENCIAS.md) |
 | p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | Save e suas falhas exercitados com fixture, backup temporário relido e [alerta demonstrado](docs/alerta-fixture.jpg). Aceite e backup do NOS pendentes |
 | p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Acrescentar CLI sanitizada quando houver mídia |
 | pp. 4–5 · parâmetros, APIs, VPN e diagnóstico | `docs/PLANO_VPN_IPSEC.md` | Plano FortiOS 7.6.5 / PAN-OS 11.2 entregue. Simulação em firewall e scripts de VPN são bônus |
-| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. Para a Parte 1 falta rodar o formulário sobre IOS autorizado. Publicação posterior |
+| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. Para a Parte 1 falta rodar o formulário sobre IOS autorizado. [Verificação da entrega pública](#verificar-a-entrega-pública) |
 
 ## Árvore do projeto
 
@@ -178,20 +192,30 @@ tools/auditar_publicacao.py   conferência de arquivos e histórico
 .gitattributes · .gitignore
 ```
 
-## Publicação posterior no GitHub
+## Verificar a entrega pública
+
+Em 3 de dezembro de 2026, às 22h55min46s UTC, a API do GitHub, a página do repositório e o README responderam HTTP 200 sem login. O Git anunciou apenas a branch `main`. O clone integral confirmou 52 commits, a revisão `ab33808d5a45529eb9cd4c5681a204449e443099` e a integridade do histórico por `git fsck --full`. Esse SHA identifica a primeira verificação pública. [Repositório](https://github.com/oveeeriwnl/networking-mercado-livre) · [Árvore verificada](https://github.com/oveeeriwnl/networking-mercado-livre/tree/ab33808d5a45529eb9cd4c5681a204449e443099)
+
+A banca pode repetir os dois testes de acesso sem login ao final desta seção. O procedimento histórico usado para preparar repositórios novos permanece disponível a seguir.
+
+<details>
+<summary>Preparo histórico e criação de uma cópia em outro repositório</summary>
+
+
 
 **Bash WSL, versão final.** Rode `python3 tools/auditar_publicacao.py` e `git fsck --full`. Confira `git status --short` vazio. Revise os arquivos e as imagens em cada revisão adicionada depois desta entrega. O script procura tipos de arquivo e padrões sensíveis em cada commit alcançável. O ZIP transporta o bundle da branch entregue.
 
-**PowerShell, na raiz do repositório.** Quando decidir publicar, use a conta dona da futura URL. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. A autenticação para publicação deve ser conferida separadamente. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
+**PowerShell, na raiz do repositório.** Para publicar uma cópia própria, escolha uma nova URL sob a conta autorizada. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. A autenticação para publicação deve ser conferida separadamente. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
 
 ```powershell
 gh auth status --hostname github.com
 $owner = gh api user --jq .login
-if ($LASTEXITCODE -ne 0 -or $owner -cne 'oveeeriwnl') { throw 'Conecte a conta autorizada oveeeriwnl antes de prosseguir.' }
+if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Conecte sua conta antes de criar a cópia.' }
 $confirmado = Read-Host "Conta para publicação é $owner. Digite esse login para confirmar"
 if ($confirmado -cne $owner) { throw 'Conta divergente.' }
 if ((git branch --show-current) -ne 'main' -or (git status --porcelain)) { throw 'Confira a branch e a árvore de entrega.' }
-$name = 'networking-mercado-livre'
+$name = Read-Host 'Nome do novo repositório para sua cópia'
+if ($name -notmatch '^[A-Za-z0-9._-]+$' -or "$owner/$name" -ieq 'oveeeriwnl/networking-mercado-livre') { throw 'Escolha um nome válido para outra cópia.' }
 gh repo create "$owner/$name" --public
 if ($LASTEXITCODE -ne 0) { throw 'Confira a conta e a disponibilidade do nome antes de prosseguir.' }
 $url = "https://github.com/$owner/$name"
@@ -202,9 +226,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Confira o remoto, autenticação e revisão an
 $url
 ```
 
+</details>
+
 **PowerShell, teste público sem login.** Consulte a API pública em requisições novas, sem token, e compare o SHA de `main` ao commit local. Abra também a URL em janela anônima.
 
 ```powershell
+$owner = 'oveeeriwnl'
+$name = 'networking-mercado-livre'
 $public = Invoke-RestMethod "https://api.github.com/repos/$owner/$name"
 $branch = Invoke-RestMethod "https://api.github.com/repos/$owner/$name/branches/main"
 $head = git rev-parse HEAD
@@ -216,18 +244,23 @@ if ($public.private -or $public.full_name -ne "$owner/$name" -or $branch.commit.
 
 Em caso de 404, confira proprietário e visibilidade. Em caso de 403, confira o limite anônimo de requisições. Entregue à banca a URL que passar nessas verificações.
 
-Em um Bash WSL com acesso ao GitHub, use um diretório temporário para conferir o transporte Git sem credenciais. O SHA esperado é o que acompanhou o ZIP auditado.
+Em um Bash WSL com acesso ao GitHub, use um diretório temporário para conferir o transporte Git sem credenciais. Confira o SHA anunciado por `main` com o do clone. Ao validar uma entrega em ZIP, confira também o SHA de `REVISAO.txt` no clone do bundle correspondente.
 
 ```bash
 (
   set -eu
   tmp="$(mktemp -d)"
   cd "$tmp"
-  anon_git() { env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 git -c credential.helper= "$@"; }
+  anon_git() { env -i HOME="$tmp" PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 git -c credential.helper= "$@"; }
   url=https://github.com/oveeeriwnl/networking-mercado-livre.git
-  anon_git ls-remote --heads "$url" refs/heads/main
+  anon_git ls-remote --refs "$url"
+  sha=$(anon_git ls-remote --exit-code --heads "$url" refs/heads/main | cut -f1)
   anon_git clone --single-branch --no-tags --branch main "$url" leitura
-  git -C leitura rev-parse HEAD
+  test "$(anon_git -C leitura rev-parse HEAD)" = "$sha"
   test -s leitura/README.md
+  test -s leitura/app.py && test -s leitura/templates/index.html
+  test -s leitura/docs/PLANO_VPN_IPSEC.md
+  anon_git -C leitura fsck --full
+  printf '%s\n' "$sha"
 )
 ```

@@ -140,6 +140,8 @@ def serial_for(cli, rpc, target):
         data = protocol.call(cli,rpc,"get").data_ele
         serial = model.leaf(model.root(data,"state"), "serial", True)
     if serial is None:
+        if target.get("require_serial"):
+            raise ProtocolError("identidade", "O agente não confirmou o identificador virtual cadastrado.")
         return None
     if (not isinstance(serial,str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,72}",serial)
             or (target.get("serial") and serial != target["serial"])):
@@ -182,12 +184,13 @@ def collect(target, source):
         if source=="startup" and protocol.BASE+"startup:1.0" not in {c.split("?")[0] for c in caps}:
             raise ProtocolError("capacidade", "O equipamento não anunciou datastore startup.")
         serial = serial_for(cli,rpc,target)
+        netconf_sid = protocol.session_id(cli)
         # Um único get-config integral. Configuração e impressão digital usam estes bytes.
         data = protocol.call(cli,rpc,"get_config",source=source).data_ele
         raw = E.tostring(data, encoding="utf-8", xml_declaration=True, with_tail=False)
     cfg = projection(data,profile)
     return dict(profile=profile, serial=serial, hostname=cfg["hostname"], source=source,
-                identity_scope="serial_observado" if serial else "endpoint_ssh", config=cfg, rpc=rpc), raw
+                identity_scope="serial_observado" if serial else "endpoint_ssh", config=cfg, rpc=rpc, netconf_session_id=netconf_sid), raw
 
 
 def read_live(target, source="running"):
@@ -205,7 +208,7 @@ def private_dir(path, create=False):
 
 
 def archive(target, serial):
-    state = Path(os.environ.get("NOC_STATE_DIR",inventory.DEFAULT_DIR))
+    state = Path(target.get("archive_root") or os.environ.get("NOC_STATE_DIR",inventory.DEFAULT_DIR))
     if os.name != "posix" or not state.is_absolute() or state.resolve() != state:
         raise ProtocolError("backup","Use armazenamento Linux absoluto e privado fora do repositório.")
     if any((p/".git").exists() for p in (state,*state.parents)):
@@ -252,7 +255,7 @@ def xml_filename(meta):
     return f"{host}_{instant.strftime('%Y%m%dT%H%M%S.%fZ')}_{meta['source']}.xml"
 
 
-def inspect(directory, expected_id, scope, profile, serial, with_config=False):
+def inspect(directory, expected_id, scope, profile, serial, with_config=False, *, for_download=False):
     private_dir(directory)
     meta = json.loads(read_file(directory/"metadata.json"))
     if (not isinstance(meta,dict) or set(meta)!=FIELDS or not hmac.compare_digest(digest(canonical(meta))[:32],expected_id)
@@ -269,6 +272,8 @@ def inspect(directory, expected_id, scope, profile, serial, with_config=False):
     public = {k:v for k,v in meta.items() if k!="scope"}
     public["id"]=expected_id
     public["identity_scope"]="serial_observado" if serial else "endpoint_ssh"
+    if for_download:
+        return xml_filename(meta), raw, public
     if with_config:
         public["config"]=cfg
     return public
@@ -297,6 +302,7 @@ def capture(target, source="running"):
             sync_dir(parent)
         saved = inspect(committed,sid,scope,live["profile"],live["serial"])
         saved["rpc"] = live["rpc"]
+        saved["netconf_session_id"] = live.get("netconf_session_id")
         return saved
 
 
@@ -306,6 +312,16 @@ def identify_archive(target):
         serial=serial_for(cli,rpc,target)
     scope,parent=archive(target,serial)
     return rpc,serial,scope,parent
+
+
+def download(target, snapshot_id):
+    """Reabre o XML original somente após confirmar identidade, tamanho e hash."""
+    if not isinstance(snapshot_id, str) or not ID.fullmatch(snapshot_id):
+        raise ProtocolError("entrada", "Identificador de backup inválido.")
+    with safe_errors():
+        _, serial, scope, parent = identify_archive(target)
+        return inspect(parent / snapshot_id, snapshot_id, scope, target.get("profile", "ml-linux-switch"),
+                       serial, for_download=True)
 
 
 def list_backups(target):

@@ -47,6 +47,19 @@ fixture-known-hosts
 fixture-password
 fixture-ios/
 .campus-fixture
+*.password
+*.known_hosts
+*.secret
+*.senha
+*.enable
+credenciais/
+aprovacoes/
+core-01.cfg
+access-01.cfg
+access-02.cfg
+r1.cfg
+catalog.json
+sites.json
 
 # Mídias privadas e arquivos de execução gerados pelo GNS3
 *.iso
@@ -60,3 +73,9 @@ iourc
 *.gns3project
 *.gns3p
 project-files/
+
+# Convites, credenciais, sockets e atalhos locais da banca
+.banca-*
+*.convite
+*.lnk
+*.sock

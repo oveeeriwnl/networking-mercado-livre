@@ -1,7 +1,8 @@
+import { pendingCisco } from "./provisioning.js";
 // Procedural enclosure. Socket positions address virtual IOL interfaces by name.
 // A missing interface has a neutral lens and cannot be picked as telemetry.
-const DEFAULT_ANGLE = 0.39;
-const DEFAULT_PITCH = 0.39;
+const DEFAULT_ANGLE = 0.48;
+const DEFAULT_PITCH = 0.33;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const lights = {
   graphite: {
@@ -26,10 +27,11 @@ function portState(data) {
 // The server validates the hardware-model field. A declared virtual profile is the fallback.
 export function chassisIdentity(node, snapshot) {
   const model = typeof snapshot?.model_observed === "string" ? snapshot.model_observed.trim() : "";
-  if (model) return {model, note:"modelo observado"};
+  const pending = pendingCisco(node, snapshot);
+  if (model && !pending) return {model, note:snapshot.evidence_type === "fixture" ? "modelo simulado" : "modelo observado"};
   const platform = typeof node?.platform === "string" ? node.platform.trim() : "";
   if (/^Cisco (?:IOL(?: L[23])?|IOSv(?:L2)?)$/i.test(platform)) {
-    return {model:platform, note:"modelo declarado"};
+    return pending ? {model:platform, note:"modelo previsto", image:pending.image} : {model:platform, note:"modelo declarado"};
   }
   return {model:"Modelo não confirmado", note:""};
 }
@@ -37,19 +39,31 @@ function renderPlate(element, identity) {
   const model = document.createElement("strong");
   model.textContent = identity.model;
   element.replaceChildren(model);
-  if (identity.note) {
+  for (const line of [identity.note, identity.image].filter(Boolean)) {
     const source = document.createElement("small");
-    source.textContent = identity.note;
+    source.textContent = line;
     element.append(source);
   }
 }
-function iolBindings(node, interfaces) {
-  const bindings = new Map();
-  if (!/\bIOL\b/i.test(node?.platform || "") && node?.kind !== "cisco_iol") return bindings;
+function portBindings(node, interfaces) {
+  const bindings = new Map(), ambiguous = new Set();
+  // As baias representam adaptadores virtuais do perfil declarado. Interfaces
+  // fora do mapa permanecem selecionáveis pelo nome no inspetor.
+  const platform = node?.platform?.trim() || "";
+  let format;
+  if (/^Cisco IOL(?: L[23])?$/i.test(platform) || (!platform && node?.kind === "cisco_iol")) {
+    format = /^(?:Ethernet|Et)(\d+)\/([0-3])$/i;
+  } else if (/^Cisco IOSv(?:L2)?$/i.test(platform)) {
+    format = /^(?:GigabitEthernet|Gi)(0)\/([0-3])$/i;
+  } else return bindings;
   for (const [name, data] of Object.entries(interfaces || {})) {
-    const match = /^(?:Ethernet|Et)(\d+)\/([0-3])$/i.exec(name);
-    if (match) bindings.set(Number(match[1]) * 4 + Number(match[2]), {name, data});
+    const match = format.exec(name);
+    if (!match) continue;
+    const index = Number(match[1]) * 4 + Number(match[2]);
+    if (bindings.has(index)) ambiguous.add(index);
+    bindings.set(index, {name, data});
   }
+  for (const index of ambiguous) bindings.delete(index);
   return bindings;
 }
 function lighting(ctx, start, end, colors) {
@@ -78,7 +92,7 @@ function envelope(x, y, width, height) { return {x, y, width, height}; }
 
 export function faceLayout(role) {
   const router = role === "router";
-  const height = router ? 48 : role === "core" ? 43 : 36;
+  const height = router ? 62 : role === "core" ? 54 : 46;
   const panels = [], ports = [];
   function panel(kind, x, y, width, height) {
     panels.push({kind, ...envelope(x, y, width, height)});
@@ -157,7 +171,7 @@ function draw(canvas, node, angle, options) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const px = Math.round(width * ratio), py = Math.round(height * ratio);
   if (canvas.width !== px || canvas.height !== py) {canvas.width = px; canvas.height = py;}
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.setTransform(px / width, 0, 0, py / height, 0, 0);
   ctx.clearRect(0, 0, width, height);
   const shape = faceLayout(node.role);
   const {width: w, depth: d, height: h} = shape;
@@ -177,7 +191,7 @@ function draw(canvas, node, angle, options) {
     lid(x + .45, z + .4, 1.8, 1.9, "#a4adab");
     lid(x + .7, z + 1.15, 1.25, .48, "#4d5a5e");
   }
-  const bindings = iolBindings(node, options.interfaces);
+  const bindings = portBindings(node, options.interfaces);
   const hits = [];
   function socket(port) {
     const {x, y, width:a, height:b, index} = port;
@@ -216,6 +230,8 @@ function draw(canvas, node, angle, options) {
   if (Math.abs(angle) > .035) {
     sideFace(0,0,d,h,lighting(ctx, at(sideX,h,0), at(sideX,0,d), skin.side));
     sideFace(4,h-1.5,d-8,.52,"#889296");
+    sideFace(1, 1, d-2, 2.8, "#263137");
+    sideFace(2, 4.1, d-4, .75, "#647075");
     for (let i=0;i<22;i++) {
       const z = 16 + i * 5.2;
       sideFace(z, h * .24, 2.8, h * .50, "#192428");
@@ -242,6 +258,9 @@ function draw(canvas, node, angle, options) {
     for(let i=0;i<3;i++) lid(mx+4+i*6,mz+4,4.0,4.5,skin.slot);
   }
   front(0,0,w,h,lighting(ctx,at(0,h,0),at(w*.64,0,0),skin.front),0);
+  // Folded front flanges meet the lid and the lower return on the visible side.
+  polygon([[0,h,2.6],[w,h,2.6],[w,h-1.6,0],[0,h-1.6,0]],skin.border);
+  polygon([[0,0,0],[w,0,0],[w,2.6,-1.4],[0,2.6,-1.4]],"#243037");
   front(0,h-1.65,w,1.35,skin.border);front(1,h-2.8,w-2,.75,"#899393");
   front(0,0,w,2.3,"#253139");front(3,2.3,w-6,.60,"#98a3a2");
   for (const x of [-7,w]) {
@@ -262,13 +281,15 @@ function draw(canvas, node, angle, options) {
   ctx.font = "600 8.1px system-ui, sans-serif";
   const modelSize = 8.1 * Math.min(1, 59 / Math.max(1, ctx.measureText(identity.model).width));
   ctx.restore();
-  label(identity.model,8.4,identity.note ? h*.52 : h*.42,modelSize,"#f1f4ef",true);
-  if (identity.note) label(identity.note,8.4,h*.24,5.6,"#ced9d9");
+  const titleY = identity.image ? .66 : identity.note ? .52 : .42;
+  label(identity.model,8.4,h*titleY,modelSize,"#f1f4ef",true);
+  if (identity.note) label(identity.note,8.4,h*(identity.image ? .44 : .24),5.6,"#ced9d9");
+  if (identity.image) label(identity.image,8.4,h*.22,5.4,"#ced9d9");
   if (options.onSmallPlate) {
     const origin=at(8,h*.5,0), across=at(9,h*.5,0), below=at(8,h*.5-1,0);
     const factor=Math.min(Math.hypot(across[0]-origin[0],across[1]-origin[1]),
                           Math.hypot(below[0]-origin[0],below[1]-origin[1]));
-    options.onSmallPlate(modelSize*factor < 12 || (identity.note && 5.6*factor < 9.5));
+    options.onSmallPlate(modelSize*factor < 12 || (identity.note && (identity.image ? 5.4 : 5.6)*factor < 9.5));
   }
   for (const {kind, x, y, width, height} of shape.panels) {
     if (kind === "bank") {
@@ -300,7 +321,7 @@ function place(part, rect, shape) {
 
 function flatPanel(host, node, interfaces, selected, onPort, identity) {
   const focusedPort = host.contains(document.activeElement) ? document.activeElement?.dataset.portName : null;
-  const bindings = iolBindings(node, interfaces);
+  const bindings = portBindings(node, interfaces);
   const shape = faceLayout(node.role);
   const bezel = document.createElement("div");
   bezel.className = "flat-bezel";
@@ -371,6 +392,7 @@ export class ChassisView {
     this.reset = find("reset-view");
     this.onPort = onPortSelect;
     this.angle = DEFAULT_ANGLE; this.pitch = DEFAULT_PITCH; this.zoom = 1;
+    this.targetVersion = 0;
     this.pending = 0; this.hits = []; this.flatDirty = true;
     this.haveCanvas = Boolean(this.canvas.getContext("2d"));
     // Both views are static until the operator interacts with the device.
@@ -403,39 +425,59 @@ export class ChassisView {
       }
       event.preventDefault();
     };
-    const pointerPosition = event => {
-      const rect = this.canvas.getBoundingClientRect();
-      return [event.clientX-rect.left,event.clientY-rect.top];
+    const hitAt = event => {
+      if (!this.node || this.flat) return null;
+      const cv = this.canvas;
+      // Inputs and ResizeObserver can arrive before the next animation callback.
+      if (this.pending || cv.clientWidth !== this.frameWidth || cv.clientHeight !== this.frameHeight) {
+        this.renderNow();
+      }
+      const rect = cv.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const point = [(event.clientX - rect.left) * this.frameWidth / rect.width,
+                     (event.clientY - rect.top) * this.frameHeight / rect.height];
+      return this.hits.find(hit => inside(point, hit.outline)) || null;
     };
-    const hitAt = event => this.hits.find(hit => inside(pointerPosition(event),hit.outline));
-    let pointer=null;
+    let pointer = null;
+    const moveGesture = event => {
+      const dx = event.clientX - pointer.lastX, dy = event.clientY - pointer.lastY;
+      const displacement = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
+      if (displacement > 4) pointer.dragging = true;
+      if (!pointer.dragging) return;
+      this.canvas.style.cursor = "grabbing";
+      if (dx || dy) this.turn(dx * .005, dy * .003);
+      pointer.lastX = event.clientX; pointer.lastY = event.clientY;
+    };
     this.canvas.onpointerdown = event => {
-      if(event.button!==0||!event.isPrimary) return;
-      pointer={x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,id:event.pointerId,dragging:false};
+      if (pointer || event.button !== 0 || !event.isPrimary) return;
+      pointer = {id:event.pointerId, version:this.targetVersion, port:hitAt(event)?.name,
+                 x:event.clientX, y:event.clientY, lastX:event.clientX, lastY:event.clientY, dragging:false};
       this.canvas.setPointerCapture(event.pointerId);
     };
     this.canvas.onpointermove = event => {
-      if(!pointer) {
-        const hit=hitAt(event);this.canvas.style.cursor=hit?"pointer":"grab";
-        if(hit) this.canvas.title=hit.name;
-        else this.canvas.removeAttribute("title");
+      if (pointer) {
+        if (pointer.id === event.pointerId) moveGesture(event);
         return;
       }
-      if(pointer.id!==event.pointerId) return;
-      if(Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)>4) pointer.dragging=true;
-      if(!pointer.dragging) return;
-      this.canvas.style.cursor="grabbing";
-      this.turn((event.clientX-pointer.lastX)*.005,(event.clientY-pointer.lastY)*.003);
-      pointer.lastX=event.clientX;pointer.lastY=event.clientY;
+      const hit = hitAt(event);
+      this.canvas.style.cursor = hit ? "pointer" : "grab";
+      if (hit) this.canvas.title = hit.name;
+      else this.canvas.removeAttribute("title");
     };
     this.canvas.onpointerup = event => {
-      if(pointer?.id!==event.pointerId) return;
-      const hit=pointer.dragging?null:hitAt(event);
-      pointer=null;
-      this.canvas.style.cursor=hit?"pointer":"grab";
-      if(hit) this.onPort?.(hit.name);
+      if (pointer?.id !== event.pointerId) return;
+      // Some releases carry the final position without an intervening pointermove.
+      moveGesture(event);
+      const hit = pointer.dragging || pointer.version !== this.targetVersion ? null : hitAt(event);
+      const selected = hit && hit.name === pointer.port;
+      pointer = null;
+      this.canvas.style.cursor = hit ? "pointer" : "grab";
+      if (selected) this.onPort?.(hit.name, this.node.id);
     };
-    this.canvas.onpointercancel = this.canvas.onlostpointercapture = () => {pointer=null;this.canvas.style.cursor="grab";};
+    this.canvas.onpointercancel = this.canvas.onlostpointercapture = event => {
+      if (pointer?.id === event.pointerId) pointer = null;
+      this.canvas.style.cursor = "grab";
+    };
     this.canvas.addEventListener("contextlost",event=>{event.preventDefault();this.haveCanvas=false;this.flat=true;this.paint();});
     this.canvas.addEventListener("contextrestored",()=>{this.haveCanvas=true;this.paint();});
     new ResizeObserver(()=>this.paint()).observe(this.stage);
@@ -456,32 +498,44 @@ export class ChassisView {
     this.identity=chassisIdentity(node,snapshot);
     renderPlate(this.readout,this.identity);
     this.flatDirty=true;
-    if(targetChanged)this.resetView();else this.paint();
+    if(targetChanged) { this.targetVersion++; this.resetView(); } else this.paint();
   }
   paint() {
-    if(!this.node || this.pending)return;
-    this.pending=requestAnimationFrame(()=>{
-      this.pending=0;
-      if(!this.stage.clientWidth || !this.stage.clientHeight)return;
-      this.canvas.hidden=this.flat;this.flatHost.hidden=!this.flat;
-      this.rotate.hidden=this.flat;if(this.reset)this.reset.hidden=this.flat;
-      this.toggle.disabled=!this.haveCanvas;
-      this.toggle.textContent=this.flat?(this.haveCanvas?"Ver em 3D":"Vista frontal"):"Vista frontal";
-      this.toggle.setAttribute("aria-pressed",String(this.flat));
-      if(this.flat) {
-        this.hits=[];
-        if(this.flatDirty) {
-          flatPanel(this.flatHost,this.node,this.snapshot?.interfaces,this.selected,name=>this.onPort?.(name),this.identity);
-          this.flatDirty=false;
-        }
-        const plate = this.flatHost.querySelector(".flat-label");
-        const compact = this.flatHost.clientWidth < 760 || plate.scrollHeight > plate.clientHeight;
-        this.readout.dataset.compact=String(compact);
-      } else this.hits=draw(this.canvas,this.node,this.angle,{
-        pitch:this.pitch,zoom:this.zoom,interfaces:this.snapshot?.interfaces,selected:this.selected,
-        identity:this.identity,onSmallPlate:compact=>{this.readout.dataset.compact=String(Boolean(compact));},
-        warm:["warm","quente"].includes(this.stage.dataset.light),
-      });
+    if (!this.node || this.pending) return;
+    this.pending = requestAnimationFrame(() => {
+      this.pending = 0;
+      this.renderNow();
     });
+  }
+  renderNow() {
+    if (this.pending) cancelAnimationFrame(this.pending);
+    this.pending = 0;
+    if(!this.node || !this.stage.clientWidth || !this.stage.clientHeight) {
+      this.hits = []; this.frameWidth = 0; this.frameHeight = 0; return;
+    }
+    this.canvas.hidden=this.flat;this.flatHost.hidden=!this.flat;
+    this.rotate.hidden=this.flat;if(this.reset)this.reset.hidden=this.flat;
+    this.toggle.disabled=!this.haveCanvas;
+    this.toggle.textContent=this.flat?(this.haveCanvas?"Ver em 3D":"Vista frontal"):"Vista frontal";
+    this.toggle.setAttribute("aria-pressed",String(this.flat));
+    if(this.flat) {
+      this.hits=[];
+      if(this.flatDirty) {
+        const id = this.node.id, version = this.targetVersion;
+        flatPanel(this.flatHost,this.node,this.snapshot?.interfaces,this.selected,name=>{
+          if (version === this.targetVersion) this.onPort?.(name, id);
+        },this.identity);
+        this.flatDirty=false;
+      }
+      const plate = this.flatHost.querySelector(".flat-label");
+      const compact = this.flatHost.clientWidth < 760 || plate.scrollHeight > plate.clientHeight;
+      this.readout.dataset.compact=String(compact);
+    } else this.hits=draw(this.canvas,this.node,this.angle,{
+      pitch:this.pitch,zoom:this.zoom,interfaces:this.snapshot?.interfaces,selected:this.selected,
+      identity:this.identity,onSmallPlate:compact=>{this.readout.dataset.compact=String(Boolean(compact));},
+      warm:["warm","quente"].includes(this.stage.dataset.light),
+    });
+    this.frameWidth = this.canvas.clientWidth;
+    this.frameHeight = this.canvas.clientHeight;
   }
 }

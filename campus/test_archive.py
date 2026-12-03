@@ -82,7 +82,7 @@ def portal_probe(step):
         log = []
         original = demo_device.Device.send_command
         def observe_show(device,command,**kwargs):
-            if command not in {"show version","show running-config","show startup-config","show vlan brief"}:
+            if command not in {"terminal length 0","show version","show running-config","show startup-config","show vlan brief"}:
                 raise AssertionError("Comando fora do ensaio de leitura.")
             log.append(command)
             return original(device,command,**kwargs)
