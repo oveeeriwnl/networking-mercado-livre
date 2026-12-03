@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuração do switch · Laboratório de Networking</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="project">Laboratório de Candidatos Networking Mercado Livre</p>
+      <h1>Configuração do switch</h1>
+      <p>Defina o hostname e os nomes das VLANs do switch de laboratório.</p>
+    </header>
+
+    {% if result %}
+    <section id="resultado" aria-labelledby="titulo-resultado" class="result {{ 'success' if result.status == 'ok' else 'attention' }}">
+      <p class="operation">{{ action_label }}</p>
+      <h2 id="titulo-resultado">{{ labels.get(result.status, 'Resultado da operação') }}</h2>
+      <p>{{ result.message }}</p>
+      {% if result.rows %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Comparação dos valores lidos no switch">
+        <table>
+          <caption>Comparação por item</caption>
+          <thead><tr><th scope="col">Item</th><th scope="col">Antes</th><th scope="col">Esperado</th><th scope="col">Observado</th><th scope="col">Resultado</th></tr></thead>
+          <tbody>
+          {% for row in result.rows %}
+            <tr>
+              <th scope="row">{{ row.item }}</th>
+              <td>{{ row.before if row.before is not none else 'Sem leitura' }}</td>
+              <td>{{ row.expected }}</td>
+              <td>{{ row.observed if row.observed is not none else 'Sem leitura' }}</td>
+              <td>{% if row.observed is none %}Sem leitura{% elif row.ok %}Conforme{% else %}<strong>Divergente</strong>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if result.details %}
+      <ul>{% for detail in result.details %}<li>{{ detail }}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('index', _anchor='resultado') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2>Estado esperado</h2>
+      <label class="hostname" for="hostname">Hostname</label>
+      <input id="hostname" name="hostname" value="{{ hostname }}" maxlength="63" required spellcheck="false" autocapitalize="off">
+      <fieldset>
+        <legend>VLANs</legend>
+        <div class="vlan-grid">
+          <span class="column-label" aria-hidden="true">ID</span>
+          <span class="column-label" aria-hidden="true">Nome</span>
+          {% for vlan_id, name in vlan_rows %}
+          <label class="sr-only" for="vid-{{ loop.index }}">ID da VLAN na linha {{ loop.index }}</label>
+          <input id="vid-{{ loop.index }}" name="vlan_id" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" value="{{ vlan_id }}" required>
+          <label class="sr-only" for="vname-{{ loop.index }}">Nome da VLAN na linha {{ loop.index }}</label>
+          <input id="vname-{{ loop.index }}" name="vlan_name" value="{{ name }}" maxlength="32" required spellcheck="false" autocapitalize="off">
+          {% endfor %}
+        </div>
+      </fieldset>
+      <p class="help">“Somente validar” compara os valores do formulário com a leitura atual do switch.</p>
+      <div class="actions">
+        <button type="submit" name="action" value="validar">Somente validar</button>
+        <button type="submit" name="action" value="aplicar" class="primary">Aplicar e validar</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

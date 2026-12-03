@@ -1,90 +1,219 @@
 # Networking Mercado Livre · Laboratório no WSL
 
-Projeto de automação para configurar e auditar um switch Cisco por uma interface web e planejar uma VPN site-to-site entre FortiGate e Palo Alto. A demonstração começa em um navegador no Windows, passa pela aplicação Python no WSL e termina com a releitura da configuração no switch emulado.
+Aplicação Flask para configurar hostname e VLANs em um switch Cisco L2 por SSH com Netmiko. A tela mostra o estado anterior e compara o valor solicitado com o valor relido. A Parte 2 planeja a automação de uma VPN IPsec entre FortiGate e Palo Alto.
 
-**Estado desta versão:** documentação inicial de projeto. O [plano de automação IPsec](docs/PLANO_VPN_IPSEC.md) já está documentado. A aplicação, a imagem do switch, a integração no WSL e as capturas da demonstração dependem da implementação. Os comandos de inventário abaixo podem ser usados antes dessa implementação.
+**Estado da entrega.** O Flask rodou no WSL 2 do Windows de teste. O navegador abriu o formulário e o ciclo de aplicação, reaplicação e divergência foi demonstrado com CLI simulada. O WSL `JuniperLab` tinha Docker e Containerlab, mas o preflight encontrou a imagem Cisco L2 ausente e encerrou antes do deploy. Aceitação pelo IOS, persistência nele e releitura real de `Ç` aguardam mídia autorizada. [Inventário e montagem](docs/LAB.md) · [Testes e capturas](docs/EVIDENCIAS.md) · [Plano VPN](docs/PLANO_VPN_IPSEC.md) · [Roteiro de entrevista](docs/ENTREVISTA.md).
 
-## Desenho e decisões de montagem
+![Formulário do Flask servido pelo WSL e aberto no navegador Windows](docs/formulario.jpg)
 
-| Componente | Onde roda | O que deve ser comprovado |
-|---|---|---|
-| Navegador | Windows | Acessa o endereço local do frontend e recebe o estado de cada operação |
-| Aplicação Python | Distribuição Linux no WSL | Recebe o formulário, abre SSH para a gerência do switch e lê o estado pelo mesmo caminho |
-| Switch Cisco L2 | Ambiente emulado no WSL | Aceita a configuração, devolve a tabela de VLANs e persiste o estado |
-| Backup da configuração | Diretório privado do projeto no WSL | O arquivo pode ser localizado pelo hostname do switch e pelo horário de execução |
+## Desenho e decisões
 
-A arquitetura proposta para uma base nova é Flask com Netmiko por SSH. A escolha do mecanismo de emulação parte dos arquivos e do procedimento do laboratório Juniper já utilizado. A topologia deste desafio deve ter identificação própria. A rede de gerência, a porta HTTP e os diretórios de persistência são escolhidos após o inventário para preservar a coexistência com os demais projetos.
+```text
+Navegador Windows → localhost:5188 → Flask no JuniperLab (WSL 2)
+                                     └─ Netmiko/SSH com chave fixada
+                                        → 172.31.249.10:22 · SW-BOOT · Ethernet0/0
+voz-a:eth1 ── Ethernet0/1 [switch Cisco IOL L2] Ethernet0/2 ── eth1:voz-b
+Estado do lab   → ~/.local/state/ml-candidato/
+Backups do app  → ~/.local/state/networking-mercado-livre/backups/
+```
 
-O enunciado, página 2, admite switch Cisco simulado ou real e, na página 6, cita Packet Tracer ou GNS3 como ambientes esperados. Este projeto usa emulação no WSL. A versão do NOS, o método de inicialização, as capturas da CLI e o procedimento reproduzível são as informações a apresentar à banca para avaliar essa escolha.
+O navegador usa o encaminhamento de localhost do WSL. Só o processo Python abre SSH. O destino, a chave de host e as credenciais ficam no servidor. O bootstrap prepara `SW-BOOT` e deixa para o formulário a criação das três VLANs. O hostname desejado `SWITCH-AUTOMATIZADO` usa letras e hífen. O exemplo `SWITCH_AUTOMATIZADO` da p. 2 contém sublinhado. A confirmação do nome na imagem escolhida virá da releitura do IOS. As VLANs padrão são `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. A comparação é exata e distingue caixa, `Ç` e `C`.
 
-## Inventário inicial
+O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. Adotamos o método WSL solicitado pelo candidato e encontrado no laboratório Juniper. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
 
-Execute no **PowerShell do Windows** para identificar a distribuição onde o laboratório anterior funciona e verificar se ela roda em WSL 2.
+## Começar por um clone limpo
+
+**PowerShell do Windows.** Para usar a cópia entregue neste computador:
 
 ```powershell
-wsl --list --verbose
-wsl --status
+Set-Location (Join-Path $env:USERPROFILE 'networking-mercado-livre')
+git status --short --branch
+git log --oneline
 ```
 
-Execute este bloco de consulta no **Bash da distribuição do laboratório**, preferencialmente na pasta do projeto Juniper. Ele lista ferramentas presentes, rotas, portas em escuta e arquivos de topologia. Não imprime conteúdo de credenciais.
+Para restaurar em outra pasta, execute onde estiver o ZIP de entrega. Use destinos livres:
+
+```powershell
+Expand-Archive -LiteralPath .\networking-mercado-livre-entrega.zip -DestinationPath .\pacote-ml
+git clone --branch main .\pacote-ml\networking-mercado-livre.bundle .\lab-restaurado
+Set-Location .\lab-restaurado
+git fsck --full
+```
+
+O clone deve conter os fontes e commits da branch `main`. Se o Git informar revisão desconhecida, confira `git bundle list-heads ..\pacote-ml\networking-mercado-livre.bundle`. Após a publicação, a banca também poderá clonar a URL pública.
+
+**PowerShell, na raiz do repositório.** Use o bloco de inventário e abra o Bash da mesma pasta:
+
+```powershell
+& .\lab\inventario.ps1
+wsl.exe -d JuniperLab --cd "$($PWD.Path)"
+```
+
+Espere Ubuntu 24.04.x na distro `JuniperLab` e acesso ao socket Docker local. Se a distribuição estiver ausente, confira `wsl --list --verbose`. Em outra estação, identifique a distribuição com o Docker do lab antes de adaptar o nome. [Inventário e dependências](docs/LAB.md).
+
+**Bash WSL, na raiz do clone.** Use Python 3.11 ou posterior. A venv da entrega já está no filesystem Linux do JuniperLab. O bloco também cria a venv em um ambiente novo. O zipapp oficial do pip atende a instalações com `venv` e sem `ensurepip`, como a desta distro.
 
 ```bash
-pwd
-cat /etc/os-release
-uname -m
-ip -brief address
-ip route
-ss -ltn
-command -v python3 docker podman containerlab qemu-system-x86_64
-find . -maxdepth 3 -type f \( -name '*.clab.yml' -o -name '*.clab.yaml' -o -name 'compose*.yml' -o -name 'compose*.yaml' -o -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -iname 'README*' \) -print
-if command -v docker >/dev/null 2>&1; then
-  docker context show
-  docker image ls --format '{{.Repository}}:{{.Tag}}'
+export LAB_VENV="$HOME/.local/share/networking-mercado-livre/venv"
+if [ ! -x "$LAB_VENV/bin/python" ]; then
+  (umask 077 && python3 -m venv --without-pip "$LAB_VENV") || exit 1
 fi
-if command -v containerlab >/dev/null 2>&1; then
-  containerlab version
+if ! "$LAB_VENV/bin/python" -m pip --version >/dev/null 2>&1; then
+  curl -fsSL https://bootstrap.pypa.io/pip/pip.pyz -o "$LAB_VENV/pip.pyz" &&
+    "$LAB_VENV/bin/python" "$LAB_VENV/pip.pyz" install pip || exit 1
 fi
+source "$LAB_VENV/bin/activate"
+python -m pip install -r requirements.txt &&
+  python -m pip check &&
+  python -B -m unittest discover -s tests -v
 ```
 
-O resultado identifica ferramentas instaladas e, no caso do Docker, as imagens visíveis ao daemon do contexto atual. Para confirmar o método usado, confronte esses resultados com o README, o script de inicialização ou a topologia do laboratório anterior. Um erro de conexão com o daemon é uma informação sobre o contexto ou o serviço e deve ser resolvido antes de interpretar a lista de imagens.
+Espere `No broken requirements found` e `OK`. Para falhas de importação, confira `which python`, `python --version` e `python -m pip show Flask Netmiko`. Os testes dispensam SSH, credenciais e Docker. [Instalação do pip](https://pip.pypa.io/en/stable/installation/).
 
-Se o runtime encontrado for Containerlab, o IOL L2 usa `kind: cisco_iol` com `type: L2`. O IOSvL2 usa `kind: cisco_vios` com `type: switch` nas versões que oferecem esse suporte e executa uma VM QEMU. Para esta segunda opção, confira a aceleração disponível ao runtime. Escolha uma imagem permitida para o ambiente e use o IP de gerenciamento efetivo do nó. As imagens de referência do CML têm termos específicos para uso fora do produto.
+**Ensaio de interface disponível sem a imagem Cisco.** Com a venv ativa, execute `python -m tests.demo_fixture` no Bash WSL. Abra `http://127.0.0.1:5190/` no navegador Windows. A faixa no topo identifica a CLI simulada. A instância mantém o estado em memória e usa arquivos temporários. Ctrl+C encerra. Em caso de conflito, identifique o listener com `ss -ltnp 'sport = :5190'`.
 
-## Fluxo da aplicação e demonstração
+## Montar e demonstrar com IOS
 
-| Ordem | Ação | Evidência de aceite |
-|---:|---|---|
-| 1 | Subir um switch com a gerência preparada e conectar por SSH a partir do WSL | CLI Cisco com modelo, versão, hostname inicial e VLANs anteriores |
-| 2 | Abrir o formulário e preencher o hostname e as três VLANs | Captura do frontend com os valores a aplicar |
-| 3 | Comparar estado inicial e desejado, aplicar o necessário e reler o switch | Captura da CLI com hostname alterado e IDs 10, 20 e 50 com os nomes exatos |
-| 4 | Salvar e conferir persistência no NOS, depois gerar o backup | Resultado de salvamento e arquivo identificado pelo hostname e horário. Registrar como a imagem retém VLANs e o que o arquivo contém |
-| 5 | Executar de novo com os mesmos valores | Nenhuma mudança de configuração necessária e validação positiva |
-| 6 | Alterar somente o nome esperado da VLAN 20 no formulário e selecionar **Somente validar** | Frontend exibe o esperado e o nome `VLAN_VOZ` lido do switch. Restaurar o valor no formulário e validar novamente |
+1. **Bash WSL.** Disponibilize no daemon do JuniperLab a imagem IOL L2 com autorização para esse uso. O guia mostra importação com SHA-256, bootstrap e console. Para a etiqueta de exemplo:
 
-| VLAN | Nome exigido |
-|---:|---|
-| 10 | `VLAN_DADOS` |
-| 20 | `VLAN_VOZ` |
-| 50 | `VLAN_SEGURANÇA` |
+   ```bash
+   export ML_IOL_IMAGE=vrnetlab/cisco_iol:L2-17.12.01
+   python3 lab/labctl.py preflight && python3 lab/labctl.py up && python3 lab/labctl.py status
+   ```
 
-O teste da VLAN 50 deve abranger formulário, codificação da sessão SSH, CLI e comparação. Uma diferença entre `Ç` e `C` precisa aparecer como divergência. Para o hostname, `SWITCH_AUTOMATIZADO` é o exemplo dado na página 2. O valor usado e sua aceitação devem estar visíveis na demonstração.
+   Espere três nós do desafio. Se a imagem faltar, confira `docker image ls` nesse daemon e a tag recebida pelo canal autorizado. Em caso de conflito de rota ou porta, consulte o inventário. [Guia de montagem](docs/LAB.md).
 
-## O que falta registrar para a entrega final
+2. **CLI Cisco pelo console do nó.** Registre `show version`, `show running-config | include ^hostname` e `show vlan brief`. Espere `SW-BOOT` na primeira inicialização e guarde a saída real antes da alteração. Confira `show ip ssh` e leia a chave pública `ML-HOST` pelo console. O guia detalha `docker attach` e o formato de entrada de `lab/pin.py`. Se o prompt não responder, confira `labctl.py status` e o bootstrap no nó dedicado.
 
-| Requisito | Situação desta versão | Registro a incluir na implementação |
+3. **Bash WSL, após fixar a chave conforme o guia.** Use o mesmo usuário que iniciou o lab. O bootstrap gera o segredo privadamente. Mantenha o app em um único processo:
+
+   ```bash
+   export SWITCH_HOST=172.31.249.10 SWITCH_PORT=22 SWITCH_USERNAME=mlops SWITCH_MGMT_VLAN=1
+   export SWITCH_KNOWN_HOSTS="$HOME/.local/state/ml-candidato/known_hosts"
+   export SWITCH_PASSWORD="$(< "$HOME/.local/state/ml-candidato/password")"
+   unset SWITCH_SECRET
+   source "$HOME/.local/share/networking-mercado-livre/venv/bin/activate"
+   python app.py
+   ```
+
+   Espere o listener `127.0.0.1:5188`. Se o navegador Windows falhar, rode `curl -fsS http://127.0.0.1:5188/ | head` no WSL e `Test-NetConnection 127.0.0.1 -Port 5188` no PowerShell. Para falha de SSH, confira rota ao alvo, impressão digital no console, usuário/privilégio e VTY. O backend aceita `SWITCH_SECRET` quando o equipamento exige `enable`.
+
+4. **Navegador Windows.** Abra `http://127.0.0.1:5188/`. Confira os campos e escolha **Aplicar e validar**. Registre a tabela antes/esperado/observado. O app identifica Cisco IOS, exige VTP transparent/off para alteração de VLAN, protege IDs reservados, a VLAN de gerência e SVIs existentes. Durante o ensaio, mantenha apenas este operador alterando o switch. Em caso de recusa ou falha parcial, releia o estado antes de repetir.
+
+5. **CLI Cisco no mesmo nó.** Compare com a tela:
+
+   ```text
+   show running-config | include ^hostname
+   show vlan brief
+   show vlan id 20
+   show vlan id 50
+   show startup-config | include ^hostname
+   show startup-config | section ^vlan
+   dir flash:
+   ```
+
+   Compare ID e nome completo. Registre `VLAN_SEGURANÇA` como efetivamente lido e a versão do NOS. Se houver diferença, anote solicitado, observado e eventual erro. Uma hipótese sobre Unicode exige confirmação nessa imagem. As leituras de running e da tabela confirmam aceitação ativa. O ACK de save e a releitura da startup confirmam as entradas ali representadas. Quando o IOS mantém nomes em `vlan.dat` e a startup os omite, o app informa a limitação. A presença do arquivo comprova somente sua existência. Após backup, confirme os nomes em um novo boot controlado do mesmo nó e armazenamento. Até essa releitura, mantenha o estado de persistência limitada.
+
+6. **Navegador e CLI.** Reaplique os mesmos valores. Espere delta vazio. Se o estado durável conferível coincidir, o app pula o save e cria outro backup validado. Troque somente o esperado da VLAN 20 para `VLAN_VOZ_TESTE`. Clique **Somente validar**. Espere o alerta com `VLAN_VOZ` como observado. Confirme pela CLI com `show vlan id 20`. Restaure `VLAN_VOZ` somente no campo e repita **Somente validar**. Espere os quatro itens conformes. A consulta dispensa configuração, save e backup. Registre separadamente divergências em outros itens.
+
+7. **Bash WSL e CLI Cisco.** Para a demonstração de aprendizado MAC e quadros, siga a seção de tráfego da VLAN 20 do guia. Ao terminar, Ctrl+C encerra o Flask. Use `python3 lab/labctl.py down` e `python3 lab/labctl.py status` somente para este lab. O guia detalha preservação do estado e retomada. [Portas, ARP e ciclo de vida](docs/LAB.md).
+
+## Backup e recuperação
+
+O diretório `~/.local/state/networking-mercado-livre/backups` fica no WSL com modo 0700. Cada JSON, modo 0600, traz hostname observado, horário UTC, estágio, configuração corrente e mapa completo de VLANs. Uma mudança gera `_antes.json` antes do primeiro comando. Depois da validação e da verificação de save, o app grava e relê `_validado.json`. O backup anterior permanece disponível se uma aplicação falhar. Configurações brutas podem conter material de autenticação.
+
+**Bash WSL.** Após a operação, compare os campos com a tela sem imprimir a configuração completa:
+
+```bash
+python - <<'PY'
+import json, stat
+from pathlib import Path
+folder = Path.home() / ".local/state/networking-mercado-livre/backups"
+files = sorted(folder.glob("*_validado.json"), key=lambda p: p.stat().st_mtime_ns)
+if not files:
+    raise SystemExit("Nenhum backup validado nesta conta e distribuição.")
+p = files[-1]
+data = json.loads(p.read_bytes())
+print(p, oct(stat.S_IMODE(p.stat().st_mode)), data["utc"], data["stage"])
+print("Hostname:", data["hostname"], "consta da configuração:", f"hostname {data['hostname']}" in data["running_config"].splitlines())
+print({vid: data["vlans"].get(vid) for vid in ("10", "20", "50")})
+PY
+```
+
+Para recuperar uma execução parcial, identifique o `_antes.json` pelo horário e pelo hostname anterior. Entre pelo console e compare configuração e mapa de VLANs com o estado atual. Restaure o hostname e os nomes modificados pelo delta. Se um ID estava ausente no backup, confirme que nenhuma porta ou SVI passou a depender dele antes de remover exclusivamente esse ID no nó dedicado. Confira a gerência, rode **Somente validar** com os valores anteriores, confira a CLI e só então salve. O JSON orienta a reconstrução. A recuperação integral pode exigir NVRAM, base VLAN e chaves próprias do equipamento.
+
+| Situação na tela | Primeira verificação |
+|---|---|
+| Falha de ambiente ou conexão | Rota, VTY, fingerprint no console, variáveis e credencial no servidor |
+| Comando rejeitado ou leitura incompleta | Privilégio, modo VTP e suporte na versão. Consulte a CLI pelo console |
+| Aplicação parcial | Releia hostname e tabela, compare com o backup anterior e calcule o delta restante |
+| Divergência | Compare o valor relido com o esperado, inclusive acento, caixa e comprimento |
+| Save falhou ou persistência limitada | Releia startup e localização da base VLAN. Confira o resultado de uma gravação incerta antes de repeti-la |
+| Backup falhou | Confira usuário Linux, modo 0700 e espaço. Após corrigir, reaplique e valide para concluir o backup |
+
+## Matriz do desafio
+
+| PDF | Implementação | Evidência e situação |
 |---|---|---|
-| Laboratório e aplicação reproduzíveis | Arquitetura definida | Runtime, versão da imagem, arquivos de topologia e bootstrap, comando de início e parada, dependências Python, URL local e instruções desde o clone |
-| Frontend, configuração e alertas | Critérios definidos | Código, testes, capturas do navegador e da CLI, resultados positivos e divergentes |
-| NVRAM e backup local | Critérios definidos | Método de persistência do NOS, nome e localização real do backup, procedimento de recuperação |
-| Plano entre fabricantes | Documentado | [Plano de VPN IPsec](docs/PLANO_VPN_IPSEC.md) com parâmetros, configuração, validação e tratamento de falhas |
-| Git e publicação | Pendente de implementação | Commits significativos, URL pública conferida sem autenticação e evidências sem segredos |
+| p. 2 · Git e frontend editável | `app.py`, `templates/index.html`, `static/lab.css` | Git local e formulário verificados. [Captura real](docs/formulario.jpg). URL pública após publicação pelo candidato |
+| pp. 2–3 · hostname e VLANs | `switch_ops.py`, `lab/` | Antes/depois e idempotência com fixture. CLI e SSH no IOS pendentes. [Valores observados](docs/EVIDENCIAS.md) |
+| p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | Save e suas falhas exercitados com fixture, backup temporário relido e [alerta demonstrado](docs/alerta-fixture.jpg). Aceite e backup do NOS pendentes |
+| p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Acrescentar CLI sanitizada quando houver mídia |
+| pp. 4–5 · parâmetros, APIs, VPN e diagnóstico | `docs/PLANO_VPN_IPSEC.md` | Plano FortiOS 7.6.5 / PAN-OS 11.2 entregue. Simulação em firewall e scripts de VPN são bônus |
+| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Método WSL verificado, imagem L2 pendente. Repositório local pronto para publicação posterior |
 
-Ao fechar a implementação, substituir os itens pendentes pelos comandos executáveis e evidências da versão entregue. O backup bruto permanece em armazenamento privado e sua localização deve constar neste README.
+## Árvore do projeto
 
-## Referências da plataforma
+```text
+README.md                    execução, aceite, recuperação e publicação
+app.py · switch_ops.py       formulário Flask e operações IOS por Netmiko
+requirements.txt             versões de Flask e Netmiko
+templates/index.html         campos, ações e tabela
+static/lab.css               apresentação
+lab/
+  inventario.ps1             inventário PowerShell/WSL
+  topology.clab.yml          switch e dois hosts de dados
+  bootstrap.cfg.in           gerência inicial
+  labctl.py · pin.py         preflight, ciclo de vida e chave SSH
+tests/
+  __init__.py · demo_fixture.py
+  test_switch.py · test_web.py
+docs/
+  LAB.md · EVIDENCIAS.md · ENTREVISTA.md · PLANO_VPN_IPSEC.md
+  formulario.jpg · aplicacao-fixture.jpg · alerta-fixture.jpg
+tools/auditar_publicacao.py   conferência de arquivos e histórico
+.gitattributes · .gitignore
+```
 
-- [Microsoft — comandos básicos do WSL](https://learn.microsoft.com/pt-br/windows/wsl/basic-commands)
-- [Containerlab — execução no Windows/WSL](https://containerlab.dev/windows/)
-- [Containerlab — Cisco IOL e IOL L2](https://containerlab.dev/manual/kinds/cisco_iol/)
-- [Containerlab — Cisco vIOS e IOSvL2](https://containerlab.dev/manual/kinds/cisco_vios/)
-- [Cisco — condições de uso das imagens do CML](https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/)
+## Publicação posterior no GitHub
+
+**Bash WSL, versão final.** Rode `python3 tools/auditar_publicacao.py` e `git fsck --full`. Confira `git status --short` vazio. Revise os arquivos e as imagens em cada revisão adicionada depois desta entrega. O script procura tipos de arquivo e padrões sensíveis em cada commit alcançável. O ZIP transporta o bundle da branch entregue.
+
+**PowerShell, na raiz do repositório.** Quando decidir publicar, use a conta dona da futura URL. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. Na máquina inventariada, `gh` não apareceu no PATH do processo. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
+
+```powershell
+gh auth login --hostname github.com --web --git-protocol https
+gh auth status --hostname github.com
+gh auth setup-git
+$owner = gh api user --jq .login
+if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Confira a autenticação do GitHub CLI.' }
+$name = 'networking-mercado-livre'
+gh repo create "$owner/$name" --public --source . --remote github --push
+if ($LASTEXITCODE -ne 0) { throw 'Confira nome, proprietário e remotos antes de tentar de novo.' }
+$url = "https://github.com/$owner/$name"
+$url
+```
+
+**PowerShell, teste público sem login.** Consulte a API pública em requisições novas, sem token, e compare o SHA de `main` ao commit local. Abra também a URL em janela anônima.
+
+```powershell
+$public = Invoke-RestMethod "https://api.github.com/repos/$owner/$name"
+$branch = Invoke-RestMethod "https://api.github.com/repos/$owner/$name/branches/main"
+$head = git rev-parse HEAD
+if ($public.private -or $public.full_name -ne "$owner/$name" -or $branch.commit.sha -ne $head) {
+  throw 'Visibilidade, destino ou revisão pública divergente.'
+}
+"Conferido sem login: $($public.html_url) · $($branch.commit.sha)"
+```
+
+Em caso de 404, confira proprietário e visibilidade. Em caso de 403, confira o limite anônimo de requisições. Entregue à banca a URL que passar nessas verificações.
