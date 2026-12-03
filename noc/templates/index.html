@@ -1,44 +1,59 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="noc-token" content="{{ csrf_token }}">
-  <title>Console de rede · Laboratório Networking</title>
+  <meta name="theme-color" content="#0d111a">
+  <title>Portal do laboratório · Console NOC</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script type="module" src="{{ url_for('static', filename='dashboard.js') }}"></script>
 </head>
 <body>
-  <header class="bar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> Console de rede</div>
-    <span class="lab-name">Laboratório Networking</span>
-    <button id="register-open" type="button" class="top-action">Cadastrar equipamento</button>
+  <a href="#tab-interfaces" class="skip">Ir para as operações do equipamento</a>
+  <header class="mast">
+    <div class="mast-inner"><span class="brand-sign" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <strong>Console NOC</strong><span class="mast-divider"></span><span class="mast-sub">Laboratório de redes</span>
+      <button type="button" id="register-open" class="mast-register">+ Cadastrar equipamento</button>
+    </div>
   </header>
-  <div class="shell">
-    <aside class="inventory">
-      <h2>Inventário <span id="inventory-count"></span></h2>
+  <main class="shell">
+    <section class="inventory" aria-labelledby="inv-title">
+      <h2 id="inv-title">Inventário <span id="inventory-count"></span></h2>
       <div id="targets" aria-label="Equipamentos cadastrados"></div>
-      <p id="inventory-empty" class="muted">Carregando inventário…</p>
-    </aside>
-    <main>
-      <section class="heading">
-        <div><p class="kicker">Equipamento selecionado</p><h1 id="device-name">Selecione um equipamento</h1><p class="identity" id="device-id"></p></div>
-        <button id="refresh" type="button" disabled>Atualizar leitura</button>
-      </section>
-      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
-      <div id="workspace" hidden>
-        <div class="identity-line" id="facts"></div>
-        <section class="rack">
-          <div class="rack-heading"><div><p class="kicker">Interfaces do modelo</p><h2>Vista do chassi</h2></div>
-            <div class="rack-controls"><button id="view-toggle" type="button" aria-pressed="false">Vista 2D</button><button id="view-reset" type="button">Repor vista</button></div>
+      <p id="inventory-empty" class="muted">Consultando inventário…</p>
+    </section>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <div id="workspace" hidden>
+      <section class="scene" aria-labelledby="device-name">
+        <div class="scene-info">
+          <p class="kicker">Equipamento selecionado</p>
+          <h1 id="device-name">Equipamento</h1><p id="device-id" class="identity"></p>
+          <div class="telemetry" aria-label="Contagem de interfaces">
+            <div><b id="metric-total">—</b><small>Interfaces</small></div>
+            <div><b id="metric-up">—</b><small>Ativas</small></div>
+            <div><b id="metric-vlans">—</b><small>VLANs lidas</small></div>
           </div>
+          <div class="scene-read"><button id="refresh" type="button" disabled>Atualizar leitura</button><span id="read-at"></span></div>
+          <details id="identity-card"><summary>Identidade e serial</summary><div id="facts" class="identity-line"></div></details>
+        </div>
+        <div class="rack"><div class="rack-top"><strong id="model-label">Modelo virtual</strong><div class="rack-controls">
+          <button id="view-toggle" type="button" aria-pressed="false">Vista 2D</button><button id="view-reset" type="button">Repor vista</button></div></div>
           <div class="rack-stage">
             <canvas id="chassis" aria-label="Modelo 3D das interfaces virtuais. Arraste para girar e use a roda para aproximar. As mesmas portas estão disponíveis por teclado no seletor de interface."></canvas>
             <div id="flat-ports" class="flat-ports" hidden></div>
             <div class="page-ports" id="pages" hidden><button type="button" id="prev-ports" aria-label="Portas anteriores">‹</button><span id="page-label"></span><button type="button" id="next-ports" aria-label="Próximas portas">›</button></div><div class="zoom"><button id="zoom-out" aria-label="Reduzir modelo" type="button">−</button><button id="zoom-in" aria-label="Ampliar modelo" type="button">+</button></div>
           </div>
-          <div class="rack-foot"><span>Esquema virtual · disposição ilustrativa</span><div class="legend" id="legend"></div></div>
-        </section>
+
+          <div class="rack-foot"><span>Representação virtual · posição ilustrativa</span><div class="legend" id="legend"></div></div>
+        </div>
+      </section>
+      <nav class="views" aria-label="Áreas do equipamento" role="tablist">
+        <button id="tab-interfaces" role="tab" aria-selected="true" aria-controls="pane-interfaces" type="button">Interfaces</button>
+        <button id="tab-config" role="tab" aria-selected="false" aria-controls="pane-config" tabindex="-1" type="button">Configuração</button>
+        <button id="tab-validate" role="tab" aria-selected="false" aria-controls="pane-validate" tabindex="-1" type="button">Validação</button>
+        <button id="tab-backups" role="tab" aria-selected="false" aria-controls="pane-backups" tabindex="-1" type="button">Backups</button>
+      </nav>
+      <section id="pane-interfaces" class="pane" role="tabpanel" aria-labelledby="tab-interfaces" tabindex="0">
         <div class="work-grid">
           <section class="panel ports-panel">
             <div class="panel-heading"><h2>Interfaces</h2><label class="inline-label">Filtrar VLAN <select id="vlan-filter"><option value="">Todas</option></select></label></div>
@@ -54,25 +69,55 @@
         <details class="panel" id="vlan-section"><summary>VLANs configuradas <span id="vlan-count"></span></summary>
           <div class="table-scroll"><table><thead><tr><th>ID</th><th>Nome lido</th><th>Interfaces locais</th></tr></thead><tbody id="vlans-body"></tbody></table></div>
         </details>
+
+      </section>
+      <section id="pane-config" class="pane" role="tabpanel" aria-labelledby="tab-config" tabindex="0" hidden>
         <section class="panel config">
           <div class="panel-heading"><div><p class="kicker">NETCONF</p><h2>Preparar alteração</h2></div><span class="target-id" id="op-target"></span></div>
-          <form id="operation">
+          <div id="config-form-mount"><form id="operation">
             <div class="fields"><label>Operação<select id="kind" required>
               <option value="hostname">Alterar hostname</option><option value="vlan">Criar ou renomear VLAN</option>
               <option value="description">Descrição de interface</option><option value="admin">Estado administrativo</option>
               <option value="access">Configurar acesso</option><option value="trunk">Configurar trunk</option>
             </select></label><div id="op-fields" class="op-fields"></div></div>
             <button id="preview" class="primary" type="submit">Visualizar diferença</button>
-          </form>
+          </form></div>
           <section id="review" class="review" hidden aria-labelledby="review-title"><h3 id="review-title">Prévia</h3>
             <div id="diff"></div><button id="apply" type="button" class="commit">Aplicar alteração</button></section>
           <section id="outcome" class="review" hidden aria-labelledby="outcome-title"><h3 id="outcome-title">Resultado da aplicação</h3><p id="outcome-text"></p><div id="checks"></div></section>
         </section>
         <details class="panel" id="protocol-info"><summary>RPCs e capacidades</summary><p id="rpc-note"></p><ol id="rpcs"></ol>
           <h3>Capacidades anunciadas</h3><ul id="capabilities"></ul></details>
-      </div>
-    </main>
-  </div>
+
+      </section>
+      <section id="pane-validate" class="pane" role="tabpanel" aria-labelledby="tab-validate" tabindex="0" hidden>
+        <div class="panel">
+          <div class="panel-heading"><div><p class="kicker">Somente leitura</p><h2>Comparar configurações</h2></div><span class="panel-context"></span></div>
+          <p class="hint">Escolha o estado esperado para comparar com uma nova leitura do equipamento.</p>
+          <div class="validation-controls">
+            <label>Origem do esperado<select id="baseline"><option value="backup">Backup privado</option><option value="proposal">Proposta de alteração</option></select></label>
+            <label id="backup-choice-label" hidden>Backup de referência<select id="backup-choice"></select></label>
+          </div>
+          <div id="proposal-fields" hidden></div>
+          <button type="button" id="compare-button" class="primary">Comparar sem aplicar</button>
+          <p class="action-status" id="compare-notice" role="status" aria-live="polite"></p>
+          <div id="compare-results" hidden><h3>Esperado × observado</h3><p id="compare-scope"></p><div id="compare-counts" class="status-counts"></div>
+            <div class="table-scroll"><table><thead><tr><th>Item</th><th>Esperado</th><th>Observado</th><th>Situação</th></tr></thead><tbody id="compare-rows"></tbody></table></div>
+            <details class="rpc-meta"><summary>Cobertura e RPCs de leitura</summary><ul id="compare-meta"></ul></details></div>
+        </div>
+      </section>
+      <section id="pane-backups" class="pane" role="tabpanel" aria-labelledby="tab-backups" tabindex="0" hidden>
+        <div class="panel">
+          <div class="panel-heading"><div><p class="kicker">Armazenamento privado</p><h2>Backups do equipamento</h2></div><span class="panel-context"></span></div>
+          <p class="hint">A cópia fica no servidor. O painel mostra a origem, a identidade observada e o resumo de integridade.</p>
+          <div class="save-tools"><label>Datastore<select id="backup-source"><option value="running">running</option><option value="startup">startup</option></select></label>
+            <button id="create-backup" type="button" class="primary">Criar backup</button><button id="list-backups" type="button">Atualizar lista</button></div>
+          <p id="backups-notice" class="action-status" role="status" aria-live="polite"></p>
+          <div id="backups-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
   <dialog id="registration" aria-labelledby="register-title">
     <div class="dialog-head"><h2 id="register-title">Cadastrar equipamento</h2><button type="button" id="register-close" aria-label="Fechar">×</button></div>
     <form id="register-form">
@@ -83,5 +128,6 @@
       <button class="primary" type="submit" id="register-submit">Salvar no inventário</button>
     </form>
   </dialog>
+
 </body>
 </html>

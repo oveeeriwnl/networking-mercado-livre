@@ -1,206 +1,116 @@
-# Reproduzir o desafio Cisco no GNS3
+# Campus Cisco da banca no GNS3
 
-Este roteiro se destina à banca que já dispõe de GNS3 e de uma imagem Cisco L2 licenciada para esse uso. A Parte 1 usa o formulário original, `app.py` e Netmiko sobre SSH. A p. 2 admite switch Cisco real ou simulado. A p. 6 pede GNS3 ou Packet Tracer. O procedimento GNS3 está documentado. A importação do appliance, a sessão com IOS e a execução do roteiro no GNS3 aguardam verificação pela banca. O ensaio em WSL com CLI simulada tem [evidência própria](EVIDENCIAS.md).
+O [roteiro mínimo da Parte 1](GNS3-DESAFIO.md) precisa de uma APP Linux e um switch L2. Ele usa o formulário original, com Flask e Netmiko. A página 2 admite switch Cisco real ou simulado e a página 6 indica GNS3 ou Packet Tracer. Este roteiro amplia a bancada para três switches e um roteador Cisco com Loopback0. O próprio GNS3 pode usar um compute local ou remoto. A banca pode executar todos os comandos Bash dentro de uma VM Linux APP conectada ao projeto, independentemente do sistema da estação ou da presença de WSL.
 
-## 1. Escolher o appliance e criar o projeto
+**Situação do Cisco.** Os dois perfis de geração foram exercitados offline com outra sub-rede e interfaces remapeadas. Boot da imagem, portas efetivas, SSH, aplicação e tráfego aguardam teste em uma bancada Cisco licenciada. O procedimento de outro sistema operacional no GNS3 tem [ensaio próprio](GNS3-LINUX.md).
 
-Use um projeto vazio, servidores de computação e VMs de laboratório da banca. Confirme a autorização para a **imagem, versão e ambiente de execução**. A Cisco limita as imagens distribuídas com CML ao uso no CML, salvo licença própria que permita outro uso. A banca fornece imagem e licença privadamente. O arquivo de template do GNS3 descreve o hardware virtual. [Licenciamento das imagens Cisco](https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/) · [Arquitetura cliente e servidor do GNS3](https://docs.gns3.com/docs).
+## Escolher template e compute
 
-1. **GUI GNS3 2.x, IOL L2.** Em **Edit → Preferences → IOS on UNIX**, selecione a licença válida quando exigida pela imagem. Em **IOU Devices → New**, escolha a GNS3 VM ou servidor Linux autorizado, dê um nome ao template, marque **L2 image** e selecione o binário compatível fornecido pela banca. Finalize. Confira que o template oferece pelo menos três interfaces Ethernet. [Procedimento oficial para IOU/IOL](https://docs.gns3.com/docs/emulators/non-native-iou-for-windows-and-osx).
-2. **GUI GNS3 2.x, alternativa IOSvL2.** Obtenha o template oficial Cisco IOSvL2. Em **File → Import appliance**, selecione o arquivo `.gns3a`, escolha o servidor QEMU da GNS3 VM ou servidor Linux remoto e o binário QEMU proposto. Em **Required files**, selecione a versão correspondente ao seu disco autorizado e use **Import** para localizar o arquivo. O assistente deve reconhecer a imagem antes de finalizar. Confira KVM e o formato do disco quando a inicialização falhar. [Importação oficial do IOSvL2](https://docs.gns3.com/docs/using-gns3/beginners/install-from-marketplace) · [Funções L2 e SVI do IOSvL2](https://developer.cisco.com/docs/modeling-labs/iosvl2/).
-3. Crie o projeto **ML-Candidato-GNS3**, arraste um switch do template, um nó Linux com terminal e navegador (a máquina **APP**) e dois VPCS. O Ethernet switch embutido pode concentrar a gerência entre os nós. O alvo do Netmiko é o nó que executa o IOS. Ligue os cabos com os nós parados. Inicie os nós e abra as consoles. Registre versões do GNS3 GUI/servidor, template, nome da imagem, origem autorizada, `show version` e nomes de interfaces. Guarde detalhes da licença privadamente.
+| Perfil | Switches CORE-01, ACCESS-01, ACCESS-02 | Roteador R1 | Requisito do compute |
+|---|---|---|---|
+| `iou` | Três instâncias de um template **IOU/IOL L2** | Uma instância de **IOU/IOL L3** | Compute Linux/GNS3 VM com suporte a IOU e licença válida para o binário e runtime usados. GUI 2.x, **Preferences → IOS on UNIX / IOU Devices → New**. Selecione L2 ou L3 segundo o binário. |
+| `iosv` | Três instâncias QEMU **Cisco IOSvL2** | Uma instância QEMU **Cisco IOSv** | GNS3 VM/servidor com KVM conforme appliances. **File → Import appliance**. Importe a definição e aponte **Required files** para o disco autorizado correspondente. |
 
-## 2. Cabeamento e endereços
+Confirme a autorização de uso **no GNS3**. Templates descrevem o hardware. Forneça a imagem e, quando aplicável, a licença privadamente. Mantenha as imagens distribuídas para CML em seu ambiente licenciado, salvo direito independente aplicável. Como referência de compatibilidade de formato, o registro do GNS3 lista IOSvL2 15.2(6.0.81)E e IOSv 15.9(3)M12, ambos QEMU/KVM. A versão descrita pelo registro ainda precisa passar pelo console da banca. Registre GUI, servidor, compute, template, versão de `show version` e rótulos das interfaces. [Registro IOSvL2](https://github.com/GNS3/gns3-registry/blob/master/appliances/cisco-iosvl2.gns3a) · [Registro IOSv](https://github.com/GNS3/gns3-registry/blob/master/appliances/cisco-iosv.gns3a) · [IOU no GNS3](https://docs.gns3.com/docs/emulators/non-native-iou-for-windows-and-osx/) · [Licenciamento Cisco](https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/).
+
+## Ligar os nós
+
+No GNS3, crie um projeto vazio. Ligue uma NIC dedicada da APP e as quatro portas de gerência em um Ethernet switch interno. Nenhum cabo desse segmento vai para NAT, rede física ou rede de dados. Para abrir o navegador em outra máquina, use a console gráfica da APP ou a segunda NIC administrativa e o túnel descritos no [guia do desafio](GNS3-DESAFIO.md#2-cabeamento-e-endereços). O NAT do GNS3 não fornece esse caminho de entrada.
 
 ```mermaid
-flowchart LR
-  APP["Linux APP · Flask na porta local 5188"] --- MG["Ethernet switch · segmento de gerência"]
-  MG ---|"porta 0/0 · access 99"| IOS["Cisco L2 · SVI 99 · 10.253.77.3"]
-  IOS ---|"porta 0/1 · access 20 após o aceite"| A["VPCS A · 10.253.78.2"]
-  IOS ---|"porta 0/2 · access 20 após o aceite"| B["VPCS B · 10.253.78.3"]
+flowchart TB
+  APP["APP Linux · Flask"] --- MG["Segmento de gerência isolado"]
+  MG --- R["R1 · Loopback0"]
+  MG --- C["CORE-01"]
+  MG --- A["ACCESS-01"]
+  MG --- B["ACCESS-02"]
+  R ---|"802.1Q 901"| C
+  C ---|"Trunk 10,20,50,901"| A
+  C ---|"Trunk 10,20,50,901"| B
 ```
 
-| Enlace | Ponta A de exemplo | Ponta B de exemplo | Camada 3 |
+| Enlace | Ponta A | Ponta B | Função |
 |---|---|---|---|
-| APP → segmento de gerência | Linux APP `ens4` | Ethernet switch porta 0, access VLAN 1 interna | APP `10.253.77.2/28`, sem gateway nesse enlace |
-| Cisco → mesmo segmento | IOL `Ethernet0/0` ou IOSvL2 `GigabitEthernet0/0`, access 99 | Ethernet switch porta 1, access VLAN 1 interna | SVI `Vlan99` em `10.253.77.3/28`, SSH 22 |
-| Alvo opcional NETCONF → mesmo segmento | Interface de gerência do alvo, TCP 830 | Ethernet switch porta 2, access VLAN 1 interna | Exemplo `10.253.77.4/28`, configurado no alvo |
-| Host A → Cisco | VPCS A `e0` | IOL `Ethernet0/1` ou IOSvL2 `GigabitEthernet0/1` | `10.253.78.2/28`, sem gateway |
-| Host B → Cisco | VPCS B `e0` | IOL `Ethernet0/2` ou IOSvL2 `GigabitEthernet0/2` | `10.253.78.3/28`, sem gateway |
+| APP ↔ gerência | NIC livre da APP | Ethernet switch interno | Primeiro endereço útil do prefixo privado |
+| CORE, ACCESS-01, ACCESS-02, R1 ↔ gerência | Porta de índice 0 de cada perfil | Quatro portas do Ethernet switch | Segundo ao quinto endereço útil, respectivamente. TCP/22 por nó. |
+| CORE ↔ ACCESS-01 | Switch, índice 1 | Switch, índice 1 | Trunk |
+| CORE ↔ ACCESS-02 | Switch, índice 2 | Switch, índice 1 | Trunk |
+| CORE ↔ R1 | Switch, índice 3 | Roteador, índice 1 | VLAN 901 até a subinterface .901 de R1 |
 
-Os quadros de gerência chegam sem tag à porta Cisco e entram na VLAN 99. Os números na tabela são referências do template. Confronte os rótulos de cabo da GUI com `show interfaces status` e `show ip interface brief` no IOS. Mantenha a porta de gerência fora da VLAN de teste.
+Os índices referem-se à ordem das listas abaixo. Um IOU pode mostrar `Ethernet0/0` e um IOSvL2, `GigabitEthernet0/0`. Confirme pelo console. A gerência usa VLAN 99 e SVI nos switches, porta roteada em R1 e VRF IPv4 `CAMPUS-MGMT` nos quatro. A VLAN 99 fica fora dos trunks. No plano de dados, os IPs de trânsito são 10.247.1.1–4/29 na ordem da tabela. R1 tem Loopback0 10.247.255.1/32. Cada switch usa o trânsito .4 como próximo salto para a loopback. As VLANs 10, 20 e 50 entram pela aplicação.
 
-**Verificação de colisão, antes de endereçar.** Em cada Linux que participará da gerência, execute `ip -br addr`, `ip -4 route show table all` e `ip route get 10.253.77.3`. No Windows da banca use `Get-NetIPAddress -AddressFamily IPv4` e `Get-NetRoute -AddressFamily IPv4`. Confirme com a alocação dos laboratórios que os dois /28 de exemplo estão livres nesse domínio de roteamento, inclusive de rotas mais abrangentes de VPN. Havendo sobreposição, escolha dois prefixos privados livres e ajuste SVI, IPs, variáveis, manifesto e chave por destino. A topologia padrão funciona inteiramente no servidor GNS3, com a rede de gerência isolada de NAT e da LAN física.
+## Parametrizar e conferir antes de subir
 
-**Linux APP, console.** Use a interface dedicada exibida por `ip -br link`. O exemplo considera `ens4` livre e sem endereço. Prepare antes o clone dessa branch, Python 3.11+, pacote `venv`, OpenSSH, OpenSSL e as dependências Python na VM. Um clone ou wheelhouse pode entrar por mídia privada ou pela administração da VM.
+**Bash na APP, raiz do clone.** Confirme as redes livres com a alocação da banca, `ip -br address` e `ip -4 route show table all` no compute e na APP. No Windows participante, use `Get-NetRoute -AddressFamily IPv4`. Escolha uma sub-rede RFC1918 livre de /24 a /29. Reserve também o trânsito e a loopback do diagrama. O preflight GNS3 confere apenas coerência do desenho local.
 
 ```bash
+export CAMPUS_GNS3_PROFILE=iou CAMPUS_GNS3_MGMT=172.31.247.0/28
+export CAMPUS_STATE_DIR="$HOME/.local/state/atlas-gns3-cisco"
+# iou gera Ethernet0/0…3 nos switches e Ethernet0/0…1 em R1.
+# Para QEMU, use CAMPUS_GNS3_PROFILE=iosv; o padrão vira GigabitEthernet.
+# Se o console mostrar outra ordem, informe quatro portas de switch e duas de roteador:
+# export CAMPUS_GNS3_SWITCH_PORTS=GigabitEthernet1/0,GigabitEthernet1/1,GigabitEthernet1/2,GigabitEthernet1/3
+# export CAMPUS_GNS3_ROUTER_PORTS=GigabitEthernet0/2,GigabitEthernet0/3
+export CAMPUS_GNS3_TRUNK=selectable
+python3 -B lab/campus/campus.py preflight
+python3 -B lab/campus/campus.py check
+python3 -B lab/campus/campus.py show
+python3 -B lab/campus/campus.py show core-01
+```
+
+O preflight imprime nome, perfil, interface e IP:22 de cada nó e o endereço da APP. O `show` sem ID imprime o desenho. Com ID, mostra a configuração com marcador de senha. O modo `selectable` emite `switchport trunk encapsulation dot1q`. Escolha o modo com os nós inicializados na console. Use `fixed` se o console indicar encapsulamento 802.1Q fixo sem esse comando. Antes de gerar credenciais, confira `interface ?`, capacidades da SVI/VRF-lite, `ip vrf ?`, SSH RSA nomeado e VTY em `show line`. Para uma imagem que só suporta a gestão L2 simples use o [roteiro mínimo](GNS3-DESAFIO.md). A aceitação do campus requer as funções L3 e VRF descritas.
+
+**Bash na APP.** Na NIC livre conectada ao segmento, configure o endereço indicado pelo preflight. O exemplo abaixo deriva os IPs da sub-rede escolhida. A APP não precisa de gateway nessa NIC.
+
+```bash
+export APP_IF=ens4
+read -r APP_CIDR CORE_IP < <(python3 -c 'import ipaddress, os; n=ipaddress.ip_network(os.environ["CAMPUS_GNS3_MGMT"]); print(f"{n[1]}/{n.prefixlen}",n[2])')
 ip -br addr
-sudo ip link set dev ens4 up
-sudo ip address add 10.253.77.2/28 dev ens4
-ip route get 10.253.77.3
-```
-
-Espere `dev ens4 src 10.253.77.2`. Se aparecer gateway externo, revise o cabeamento e a escolha da interface. Estes comandos configuram a sessão do Linux. Para reutilizar após boot, grave o endereço apenas no perfil da NIC dedicada da VM.
-
-**Navegador local ou remoto.** O caminho mais curto é abrir o navegador do nó APP pela console gráfica da GUI, inclusive quando a GNS3 VM está em outro computador. Se a banca usar navegador Windows, acrescente uma segunda NIC à APP e ligue-a a um nó Cloud no **mesmo compute**, associado a um adaptador host-only dedicado. Exemplo de enlace administrativo livre: Windows `10.253.79.1/30`, segunda NIC de APP `10.253.79.2/30`, sem gateway nesse enlace. Mantenha o encaminhamento IPv4 da APP desligado. Com SSH da APP já provisionado e chave pública de host conferida pelo console, use, no PowerShell:
-
-```powershell
-ssh -o StrictHostKeyChecking=yes -N -o ExitOnForwardFailure=yes -L 127.0.0.1:5188:127.0.0.1:5188 operador@10.253.79.2
-```
-
-Em servidor remoto, o adaptador host-only existe **no servidor remoto**. Se o Windows só alcançar o servidor por SSH, use a conta autorizada desse servidor como salto, por exemplo `ssh -J operador@servidor-gns3 -o StrictHostKeyChecking=yes -N -o ExitOnForwardFailure=yes -L 127.0.0.1:5188:127.0.0.1:5188 operador@10.253.79.2`. Nesse caso o servidor remoto tem `10.253.79.1/30` na rede administrativa e precisa alcançar diretamente a APP. Confira as chaves dos dois hosts previamente. O nó NAT do GNS3 fornece saída dos nós para a Internet. Por padrão, a LAN do avaliador não consegue iniciar conexões diretas aos nós por esse caminho. O enlace host-only e o túnel SSH acima fornecem o acesso de entrada. [Comportamento do nó NAT](https://docs.gns3.com/docs/using-gns3/advanced/the-nat-node).
-
-O túnel termina no loopback da VM APP. A APP abre SSH para `10.253.77.3` pelo primeiro enlace. A porta de console/API do GNS3 atende a GUI e dispensa qualquer alteração. Para o painel opcional, use outro túnel com `5192` nas duas pontas. [Nó Cloud e interfaces do compute](https://docs.gns3.com/docs-3.1-en/web-ui/template-preferences-builtin).
-
-## 3. Bootstrap da gerência e chave de host
-
-**Console do Cisco no GNS3.** Em um nó novo e dedicado, entre em `enable`. Confira a porta de cabo e `show line`. Crie a conta local `mlops` com privilégio 15 usando a sintaxe suportada, por exemplo `username mlops privilege 15 secret <senha-local>` em `configure terminal`. Informe o segredo apenas na console privada. Em seguida execute `end`. Evite gravar esse trecho em capturas ou histórico público.
-
-No [bootstrap de gerência](../lab/gns3/bootstrap.cfg.in), troque `@@MGMT_PORT@@` pelo nome real da porta. Revise o texto e aplique via console. O template cria a SVI de gerência 99, define VTP transparente e habilita SSHv2. As VLANs 10, 20 e 50 ficam para o formulário. Em IOS clássico que aceite a grafia `ip domain-name ml.lab`, use-a se o parser rejeitar `ip domain name ml.lab`. Caso o nó ofereça as VTY 5–15, aplique nelas o mesmo `login local` e `transport input ssh`. Confira identidade e estado antes de salvar a configuração inicial pelo console:
-
-```text
-show ip interface brief
-show interfaces status
-show vtp status
-show ip ssh
-show crypto key mypubkey rsa
-show vlan brief
-show running-config | include ^hostname
-copy running-config startup-config
-```
-
-Espere `SW-BOOT`, `Vlan99` up/up, VLAN 99 na porta de gerência, VTP transparente, SSHv2 e chave RSA pública rotulada `ML-HOST`. Se a SVI não subir, confirme que a VLAN existe e que ao menos uma porta nessa VLAN está ativa e em encaminhamento. Se alguma linha de SSH/chave for rejeitada, consulte a ajuda dessa versão, identifique a chave realmente usada pelo SSH e confira-a no console antes de abrir acesso. Preserve estados iniciais diferentes ao coletar o antes.
-
-**Bash no nó APP.** Cole somente os dígitos hexadecimais públicos de **Key Data** de `ML-HOST`, obtidos pela console GNS3. A conversão abaixo espera chave RSA em DER SubjectPublicKeyInfo. Com outro formato, exporte a chave pública do console em OpenSSH e confira a impressão digital pelo canal de console. Cada pin pertence ao destino e à porta correspondentes.
-
-```bash
-export GNS3_PRIVATE="$HOME/.local/state/ml-gns3"
+sudo ip link set dev "$APP_IF" up
+sudo ip address add "$APP_CIDR" dev "$APP_IF"
+ip route get "$CORE_IP"
 umask 077
-install -d -m 700 "$GNS3_PRIVATE"
-(
-  set -euo pipefail
-  temp_dir=$(mktemp -d "$GNS3_PRIVATE/pin.XXXXXXXX")
-  read -r -p 'Cole Key Data como uma linha hexadecimal com ou sem espaços: ' key_hex
-  printf '%s' "$key_hex" | python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read()))' > "$temp_dir/pub.der"
-  openssl pkey -pubin -inform DER -in "$temp_dir/pub.der" -pubout -out "$temp_dir/pub.pem"
-  ssh-keygen -i -m PKCS8 -f "$temp_dir/pub.pem" > "$temp_dir/key.pub"
-  awk 'NR==1 && $1=="ssh-rsa" && NF>=2 {print "10.253.77.3", $1, $2; ok=1} END {exit !ok}' "$temp_dir/key.pub" > "$temp_dir/pin"
-  ssh-keygen -lf "$temp_dir/pin"
-  if [ -e "$GNS3_PRIVATE/known_hosts" ]; then
-    cmp "$GNS3_PRIVATE/known_hosts" "$temp_dir/pin"
-  else
-    ln "$temp_dir/pin" "$GNS3_PRIVATE/known_hosts"
-  fi
-)
+python3 -B lab/campus/campus.py console-inputs
 ```
 
-Um erro na conversão ou no `cmp` pede nova conferência no console antes de prosseguir. Use TCP e SSH estrito para testar o caminho até o IOS:
+Espere rota direta pela NIC da APP, com seu endereço de origem. A última operação gera quatro pares privados `console/<id>.cfg` e `console/<id>.password` em `$CAMPUS_STATE_DIR`. Uma senha aleatória é exclusiva de cada nó. O gerador preserva arquivos já existentes. Use um diretório de estado novo para outro projeto e mantenha as variáveis idênticas para o gerador, inscrição e portal.
+
+## Bootstrap, pin e acesso
+
+1. **Console privada do GNS3 de cada nó.** No novo equipamento dedicado, use `enable`, depois `configure terminal` e aplique somente o arquivo privado correspondente. Confira erros e respostas interativas. A configuração termina com `end`. A versão do IOS pode usar `ip domain name` em vez de `ip domain-name` ou `vrf definition`/address-family e `vrf forwarding` em vez da sintaxe clássica `ip vrf`. Confira a ajuda local. A VTY recebe uma ACL de origem da sub-rede de gestão com `in vrf-also`. Aplique às linhas VTY realmente presentes. Verifique `show ip vrf interfaces`, `show ip route vrf CAMPUS-MGMT`, `show ip interface brief`, `show ip ssh`, `show vlan brief` nos switches e `show interfaces trunk`. Se o IOS recusar uma proteção e não houver equivalente validado, pare a inscrição desse nó. Salve o bootstrap verificado com `copy running-config startup-config`.
+2. **No mesmo console físico/lógico de confiança.** Execute `show version`, `show inventory` e `show crypto key mypubkey rsa`. Confira a série do sistema ou o Processor board ID reportado em `show version`. Identifique a chave pública rotulada **CAMPUS-SSH** usada por `ip ssh rsa keypair-name`. A matrícula abaixo pede a série e os dígitos hexadecimais DER de **Key Data** obtidos nesse canal. Digite a série, Enter, cole os dígitos, Enter, Ctrl+D. Uma chave apresentada somente pelo primeiro SSH ainda não comprova a identidade. Sem série verificável para a inscrição, ou com chave/serial divergente, registre a limitação.
+3. **Bash na APP.** Matricule apenas os equipamentos conferidos. O cadastro usa um pin próprio por IP e mantém segredo e pin com modo 0600 no diretório 0700. Alterar IP, chave ou equipamento pede nova conferência pela console.
 
 ```bash
-ping -c 2 -W 2 10.253.77.3
-ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$GNS3_PRIVATE/known_hosts" mlops@10.253.77.3
+python3 -B lab/campus/campus.py enroll core-01 --console
+python3 -B lab/campus/campus.py enroll access-01 --console
+python3 -B lab/campus/campus.py enroll access-02 --console
+python3 -B lab/campus/campus.py enroll r1 --console
+ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$CAMPUS_STATE_DIR/core-01.known_hosts" "mlops@$CORE_IP"
 ```
 
-Espere o prompt do switch e confira `show privilege` e `show version`. Saia com `exit`. Em caso de timeout confira `ip neigh show dev ens4`, SVI, VLAN de acesso e VTY. Em divergência de chave, compare a chave efetivamente selecionada pelo SSH com a do console.
+O prompt deve ser da CORE-01. Confira `show privilege` para o nível 15 e saia com `exit`. Timeout pede verificação de rota, cabo, SVI/VRF e ACL de VTY. Uma divergência de pin pede o console do nó correto.
 
-## 4. Aceite do formulário Cisco
-
-**Bash na raiz do clone, nó APP.** Com as ferramentas e dependências acessíveis à VM, execute:
+**Bash na APP, raiz do clone.** Use Python 3.11+ e os pacotes do projeto. Se a APP for isolada, provisione os pacotes previamente ou use `pip install --no-index --find-links /caminho/do/wheelhouse -r requirements.txt` em um ambiente da mesma plataforma e versão de Python.
 
 ```bash
-python3 -m venv "$HOME/.local/share/ml-gns3-venv"
-source "$HOME/.local/share/ml-gns3-venv/bin/activate"
+python3 -m venv "$HOME/.local/share/atlas-gns3-venv"
+source "$HOME/.local/share/atlas-gns3-venv/bin/activate"
 python -m pip install -r requirements.txt
 python -m pip check
-export SWITCH_HOST=10.253.77.3 SWITCH_PORT=22 SWITCH_USERNAME=mlops SWITCH_MGMT_VLAN=99
-export SWITCH_KNOWN_HOSTS="$GNS3_PRIVATE/known_hosts"
-read -rs -p 'Senha de mlops: ' SWITCH_PASSWORD && printf '\n'
-export SWITCH_PASSWORD
-unset SWITCH_SECRET
-python app.py
+export CAMPUS_PORT=5192
+python -m campus.app
 ```
 
-Abra `http://127.0.0.1:5188/` no navegador da APP ou no Windows com o túnel acima. Espere o formulário do hostname e das três VLANs. Se o navegador falhar, teste `curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5188/` na APP (esperado 200). Se funcionar na APP, confira o destino do túnel e a porta do Windows.
+Abra `http://127.0.0.1:5192/` no navegador da APP. No Windows, o encaminhamento da [seção de gerência remota](GNS3-DESAFIO.md#2-cabeamento-e-endereços) abre `http://127.0.0.1:5292/`. O operador confere o código local em `$CAMPUS_STATE_DIR/operator-code` numa segunda console privada. A conta, IP, porta e pin SSH são resolvidos no servidor. O operador escolhe um dos quatro nós cadastrados no inventário.
 
-- [ ] **Antes.** No console IOS registre `show running-config | include ^hostname`, `show vlan brief` e `show version` sanitizado. No navegador, confirme os defaults `SWITCH-AUTOMATIZADO`, `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. Selecione **Somente validar**. O esperado é divergência em um nó recém-preparado.
-- [ ] **Aplicação.** Clique **Aplicar e validar**. Guarde a tabela com anterior, esperado e observado; registre separadamente rejeição de comando, aplicação parcial ou comparações divergentes. Pela CLI confira o hostname e `show vlan id 10`, `show vlan id 20` e `show vlan id 50`. Transcreva o valor completo recebido para 50, inclusive `Ç`. Em erro, registre versão, comando, mensagem e texto lido. A substituição por `C` muda o critério de aceite.
-- [ ] **Persistência.** Após validação positiva, confira `show startup-config | include ^hostname`, `show startup-config | section ^vlan` e `dir flash:`. Se startup omitir as VLANs, a presença de `vlan.dat` sozinha não prova os nomes. Com backup conferido e autorização para reiniciar o nó dedicado, use o mesmo disco/NVRAM e repita a leitura após boot. Registre o que foi comprovado.
-- [ ] **Backup.** Use o bloco de conferência da seção **Backup e recuperação** do README, no Linux APP. Confira horário, hostname observado, modo 0600, nome do arquivo, existência do hostname na configuração e mapa das três VLANs. A configuração integral fica no diretório privado do operador. [Conferência e recuperação](../README.md#backup-e-recuperação).
-- [ ] **Idempotência e alerta.** Reaplique a mesma solicitação. Espere delta vazio. Mude apenas o valor esperado de 20 para `VLAN_VOZ_TESTE`, escolha **Somente validar** e confronte com `show vlan id 20`. O alerta deve distinguir esperado `VLAN_VOZ_TESTE` e observado `VLAN_VOZ`. Restaure apenas o campo do formulário para `VLAN_VOZ` e consulte novamente. Esse teste só fecha com quatro itens relidos conformes.
-- [ ] **Dados, após o aceite do formulário.** No console Cisco, em `configure terminal`, aplique individualmente em cada uma das duas interfaces de teste `switchport`, `switchport mode access`, `switchport access vlan 20` e `no shutdown`. Use `exit` entre interfaces e `end` ao final. Em VPCS A: `ip 10.253.78.2/28`; em B: `ip 10.253.78.3/28`. De A use `ping 10.253.78.3 -c 3`; em B, `ping 10.253.78.2 -c 3`. Confira `show vlan id 20`, `show mac address-table dynamic vlan 20` e `show spanning-tree vlan 20`. A entrega unicast após ARP deve associar as duas MACs às portas da VLAN 20. Verifique IP/máscara do host, PVID, STP e MAC aprendida na primeira porta em que a observação diferir.
+## Coletar as provas
 
-## 5. Painel NETCONF opcional em outro alvo
-
-O painel se conecta ao IP da gerência a partir do Linux APP e lê um manifesto local. O IOL-L2 documentado pela Cisco para CML 2.11 não oferece NETCONF/RESTCONF. A Cisco também documenta que uma interrupção do enlace pelo emulador pode suspender a passagem de quadros enquanto o IOL-L2 ainda informa UP. Registre separadamente o estado administrativo de `show interfaces`/`shutdown`, o estado operacional reportado por cada ponta e a passagem de tráfego medida. Em outra imagem, confirme suporte para a **versão efetiva**. O procedimento depende do subsistema SSH NETCONF habilitado no alvo e de uma conta com autenticação por chave e permissões de leitura/configuração previstas. [Limites do IOL-L2](https://developer.cisco.com/docs/modeling-labs/iol-l2/) · [Transporte SSH do NETCONF](https://www.rfc-editor.org/rfc/rfc6242.html).
-
-**Exemplo Linux fora do Containerlab.** Use o alvo adicional `10.253.77.4:830` no segmento do diagrama. Pelo console confiável desse alvo, obtenha a chave de host OpenSSH completa que o subsistema apresenta, por exemplo o conteúdo da chave pública do servidor SSH que atende a porta 830. Para o host NETCONF, prefira `ecdsa-sha2-nistp256` (como o agente Linux deste laboratório) ou `ssh-ed25519` com suporte nas duas pontas. A seção 3 usa RSA no IOS para o formulário SSH/Netmiko e tem um arquivo de pin próprio. Guarde as duas colunas `tipo base64` em `$GNS3_PRIVATE/netconf-host.pub`. A chave privada **do cliente**, para a conta provisionada no alvo, deve estar em `$GNS3_PRIVATE/operador.key` com modo 0600. Guarde-a fora do Git. Em Bash na APP:
-
-```bash
-umask 077
-export GNS3_PRIVATE="$HOME/.local/state/ml-gns3"
-export NOC_MGMT_CIDR=10.253.77.0/28
-export NOC_STATE_DIR="$GNS3_PRIVATE/noc"
-export NOC_MANIFEST="$GNS3_PRIVATE/manifesto.json"
-export NOC_PORT=5192
-install -d -m 700 "$NOC_STATE_DIR"
-chmod 600 "$GNS3_PRIVATE/operador.key"
-read -r -p 'Serial lógico da instância conforme o inventário privado: ' NOC_DECLARED_SERIAL
-export NOC_DECLARED_SERIAL
-python3 - <<'PY'
-import json, os
-from pathlib import Path
-pasta = Path(os.environ["GNS3_PRIVATE"])
-tipo, dados, *_ = (pasta / "netconf-host.pub").read_text().split()
-alvo = {"name": "SW-NETCONF-GNS3", "ip": "10.253.77.4", "port": 830,
-        "username": "mlops", "key_path": str(pasta / "operador.key"),
-        "hostkey": f"{tipo} {dados}", "serial": os.environ["NOC_DECLARED_SERIAL"]}
-with Path(os.environ["NOC_MANIFEST"]).open("x", encoding="utf-8") as f:
-    json.dump([alvo], f)
-with (pasta / "netconf_known_hosts").open("x", encoding="utf-8") as f:
-    print(f"[10.253.77.4]:830 {tipo} {dados}", file=f)
-PY
-ssh-keygen -lf "$GNS3_PRIVATE/netconf_known_hosts"
-ssh -T -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$GNS3_PRIVATE/netconf_known_hosts" -p 830 -i "$GNS3_PRIVATE/operador.key" -s mlops@10.253.77.4 netconf
-```
-
-Registre o `<hello>` do servidor, os URIs de modelos e capacidades anunciados. Encerre essa sondagem pelo terminal. O número de série lógico de uma instância de software identifica o endpoint apenas no contexto do lab. Quando o equipamento não fornecer prova do serial de hardware, registre-o como não comprovado. Valide a identidade da instância e a chave de host por canais independentes.
-
-**Bash no nó APP, raiz do clone.** Instale as dependências da extensão em ambiente próprio e use o mesmo manifesto:
-
-```bash
-python3 -m venv "$HOME/.local/share/ml-gns3-noc-venv"
-source "$HOME/.local/share/ml-gns3-noc-venv/bin/activate"
-python -m pip install -r noc/requirements.txt
-python -m pip check
-python -m noc.app
-```
-
-Abra `http://127.0.0.1:5192/`, selecione o alvo e compare a configuração obtida por `get-config` com a telemetria de `get`. Para exercer a escrita, o endpoint precisa implementar o perfil `urn:ml:linux-switch` e as capacidades exigidas pelo adaptador, incluindo `:startup` e `:candidate` ou o par `:writable-running` e `:rollback-on-error`. Após uma leitura compatível, selecione uma interface de **teste**, altere apenas a descrição, gere a prévia, confira o diff e confirme a aplicação. Registre RPCs, releitura do campo, status da interface e configuração de startup. Restaure a descrição pelo mesmo ciclo. Se um Cisco anunciar NETCONF com modelos Cisco ou IETF sem adaptador nesta versão, documente o `<hello>` separadamente; o painel recusa o perfil e a trilha Cisco do desafio continua no formulário da porta 5188.
-
-## 6. Topologia equivalente da Parte 2
-
-Para executar o bônus, a banca pode criar outro projeto GNS3 com appliances FortiGate/PAN-OS legalmente disponíveis, duas VMs de host ou VPCS e uma rede de gerência separada. O projeto deve ficar isolado. O prefixo de túnel `169.255.1.0/30` foi imposto pelo desafio e fica restrito ao enlace lógico. [Plano completo de APIs, políticas, commit e diagnóstico](PLANO_VPN_IPSEC.md).
-
-| Enlace | Primeira ponta | Segunda ponta |
+| Fase | Ação no portal e conferência independente | Evidência a guardar |
 |---|---|---|
-| LAN A | Host A `10.10.10.10/24`, gateway `10.10.10.1` | Ligue A diretamente a `port2` do FortiGate, `10.10.10.1/24` |
-| WAN isolada | `wan1` em `192.0.2.1/30` | Cabo direto para `ethernet1/1` em `192.0.2.2/30` |
-| Overlay IPsec | Interface `ml-pa` em `169.255.1.1/32` com remote-IP `169.255.1.2/30` | `tunnel.10` em `169.255.1.2/30`, sem cabo adicional |
-| LAN B | Ligue B diretamente a `ethernet1/2` do Palo Alto, `10.20.20.1/24` | Host B `10.20.20.10/24`, gateway `10.20.20.1` |
+| Antes | Abra as quatro consoles. Confira hostname, versão e interfaces com `show ip interface brief`. Nos switches execute `show vlan brief`. No Atlas, selecione a mesma caixa e use **Ler**. | Nome do template, fonte, horário, hostname e VLANs observados. Separe o desenho declarado da descoberta real. |
+| Aplicação | Use o [formulário original](GNS3-DESAFIO.md#4-aceite-do-formulário-cisco) para o aceite da Parte 1. Na extensão Atlas, confira o delta, aplique explicitamente e releia. Confira `show vlan id 10`, `show vlan id 20`, `show vlan id 50` e hostname. | Nomes completos, incluindo `Ç`; erro literal e leitura se a imagem não aceitar o nome. Repetição, alerta de 20 e retorno à conformidade pelo formulário. |
+| Persistência | Salve após o aceite, confira `show startup-config`, `show vtp status` e `dir flash:` (IOU pode oferecer `unix:`). Confirme se os nomes estão na startup ou em base VLAN externa. Após backup e autorização para reiniciar o nó dedicado, reabra com o mesmo disco e repita a leitura. | Presença de `vlan.dat` isoladamente só demonstra o arquivo. Guarde hostname e cada nome observado após boot; confira hash e histórico dos backups privados de running/startup. |
+| Trânsito e loopback | Nos três switches, `show interfaces trunk`, `show spanning-tree vlan 901`, `show ip route 10.247.255.1` e `ping 10.247.255.1 source Vlan901`. Em R1, `show interfaces Loopback0`, `show ip route 10.247.1.0` e `ping 10.247.1.2 source Loopback0`. | Primeiro verifique SVI/trunk 901, depois subinterface dot1q, ARP, rota /32 e retorno à origem. Se o parser exigir, use o ping estendido interativo com os mesmos destino e origem. |
 
-Em VM FortiGate cujo adaptador WAN apareça como `port1`, substitua `wan1` em todos os objetos que o referenciam e mantenha a interface de administração independente. Confira MAC/ordem dos adaptadores no template e no console, inclusive a MGT dedicada do PAN-OS. Na GUI GNS3, use os adaptadores validados de cada appliance. Deixe as redes WAN, LAN A e LAN B separadas de Cloud e NAT. Uma porta de administração isolada pode atender as APIs conforme o plano.
-
-Nos VPCS, configure A com `ip 10.10.10.10/24 10.10.10.1` e B com `ip 10.20.20.10/24 10.20.20.1`. Siga as seções de proposta, seletores, políticas, NAT e aplicação no plano. Com a configuração ativa e o commit do PAN-OS concluído, registre as SAs e contadores nos dois firewalls. Em A rode `ping 10.20.20.10 -c 3`; em outra janela de coleta, em B rode `ping 10.10.10.10 -c 3`. Correlacione encapsulamento no transmissor com desencapsulamento no receptor e repita na volta. Se a WAN estiver sem alcance, comece por cabo/ARP. Com IKE ativo e sem Child SA após tráfego elegível, examine seletores e proposta ESP. Com SAs ativas e sem retorno, localize o primeiro contador/host que não avançou e confira a rota de volta. A validação no par de fabricantes exige esse ensaio no equipamento correspondente.
-
-## Registro da banca
-
-Na revisão do guia, o WSL conferiu a sintaxe de seis blocos Bash e do trecho Python, quatro links locais e a ausência de sobreposição entre os sete prefixos do exemplo. Em diretório temporário, com chave RSA efêmera, a conversão DER produziu o pin esperado em duas execuções e o inventário do painel leu o manifesto gerado com modo 0600. O teste exercitou os arquivos locais. A importação no GNS3 e as sessões com os appliances continuam pendentes.
-
-| Entrega | Estado do procedimento GNS3 | Para marcar como executada |
-|---|---|---|
-| Parte 1, Cisco e SSH | Documentado. Aguardando execução em IOS pela banca. | Versão efetiva, print do antes/depois, CLI sanitizada do hostname e nomes das três VLANs, verificação da persistência e do backup, alerta read-only e repetição idempotente. |
-| Extensão, NETCONF | Configuração portável do painel documentada. Ensaio no GNS3 pendente. | Identidade do alvo, host key conferida, hello/capacidades/modelos, RPCs, diff e releituras. Carimbar capturas com plataforma real ou emulada. |
-| Parte 2, VPN | Cabeamento e testes documentados. Execução no par FortiGate/PAN-OS no GNS3 pendente. | Versões, SAs ativas, contadores antes/depois e resultado de tráfego originado em ambos os hosts. |
-
-Mantenha as evidências brutas com o operador. Para o Git, selecione trechos sanitizados e prints revisados. A licença, a imagem, a PSK, as chaves privadas, o manifesto ativo e os backups integrais ficam fora do repositório.
+Remova de qualquer captura pública configurações integrais, senhas, códigos de operador, licenças, identificadores da máquina e material criptográfico. A [tabela de aceite do campus](../lab/campus/README.md#aceite-de-controle-dados-e-configuração) complementa os testes de ida e volta. Mantenha os arquivos de console e backups completos com o operador.

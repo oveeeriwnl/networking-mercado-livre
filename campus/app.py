@@ -1,0 +1,249 @@
+"""Portal Cisco de um operador local. Inicie com python -m campus.app."""
+from collections import deque
+from datetime import datetime, timezone
+import hmac
+import os
+import secrets
+import threading
+import time
+
+from flask import Flask, abort, jsonify, render_template, request, session
+from werkzeug.exceptions import HTTPException
+
+from . import archive, ios, settings
+
+PUBLIC_SNAPSHOT = ("hostname", "serial", "interfaces", "vlans", "neighbors", "revision",
+                   "discovery", "switchport_discovery", "platform", "model_observed", "version", "transport", "evidence_type")
+
+
+def create_app(fixture=False):
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY=secrets.token_bytes(32), MAX_CONTENT_LENGTH=32768,
+                      TRUSTED_HOSTS=["127.0.0.1", "localhost"], SESSION_COOKIE_HTTPONLY=True,
+                      SESSION_COOKIE_NAME="ml_campus_fixture" if fixture else "ml_campus", SESSION_COOKIE_SAMESITE="Strict")
+    operator = settings.operator_code()
+    spec = settings.scenario(fixture=fixture)
+    nodes = {node["id"]: node for node in spec["nodes"]}
+    cache = {}
+    previews = {}
+    failed_unlocks = deque(maxlen=12)
+    state_lock = threading.RLock()
+    device_locks = {key: threading.Lock() for key in nodes}
+
+    @app.before_request
+    def guard():
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            abort(403, description="Este portal aceita apenas o operador em loopback.")
+        if request.args:
+            abort(400, description="Esta rota não recebe parâmetros na URL.")
+        if request.method == "POST":
+            token = session.get("nonce")
+            incoming = request.headers.get("X-NOC-Token", "")
+            if (not token or not incoming.isascii() or not hmac.compare_digest(token, incoming)
+                    or request.headers.get("Sec-Fetch-Site") == "cross-site"):
+                abort(403, description="Reabra o portal local para renovar a sessão.")
+            if not request.is_json or not isinstance(request.get_json(silent=True), dict):
+                abort(400, description="Envie um objeto JSON.")
+
+    @app.after_request
+    def headers(response):
+        response.headers.update({"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                                 "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                                 "Content-Security-Policy": "default-src 'self'; script-src 'self'; "
+                                 "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                 "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
+        return response
+
+    @app.errorhandler(HTTPException)
+    def http_error(exc):
+        return jsonify(error=exc.description), exc.code
+
+    @app.errorhandler(settings.SetupError)
+    def setup_error(exc):
+        return jsonify(error=str(exc), category="preparo"), 503
+
+    @app.errorhandler(ios.IOSFault)
+    def ios_error(exc):
+        return jsonify(error=exc.message, category=exc.status, rows=getattr(exc, "rows", [])), 409
+
+    @app.errorhandler(archive.ArchiveError)
+    def archive_error(exc):
+        return jsonify(error=str(exc), category=exc.category), exc.status_code
+
+    @app.errorhandler(Exception)
+    def local_error(_exc):
+        return jsonify(error="Falha local. Confira o estado privado e releia o equipamento."), 500
+
+    def get_node(key):
+        if key not in nodes:
+            abort(404, description="Equipamento fora do cenário.")
+        return nodes[key]
+
+    def data_fields(allowed, required=()):
+        body = request.get_json()
+        if set(body) - set(allowed) or not set(required) <= set(body):
+            abort(400, description="Campos incompatíveis com a operação solicitada.")
+        return body
+
+    def desired():
+        body = data_fields(("hostname", "vlans"))
+        if not body or ("vlans" in body and (not isinstance(body["vlans"], list) or len(body["vlans"]) > 128)):
+            abort(400, description="Informe hostname ou até 128 linhas de VLAN.")
+        return body
+
+    def authorized():
+        if session.get("operator_until", 0) <= time.time():
+            abort(403, description="Autorize o acesso com o código privado do operador.")
+
+    def public_node(key):
+        node = get_node(key)
+        with state_lock:
+            last = cache.get(key, {})
+            snap = last.get("snapshot") or {}
+            return dict(node, status=last.get("status", "declarado"), observed_at=last.get("observed_at"),
+                        serial=snap.get("serial"), serial_declared=settings.declared_serial(node), observed_hostname=snap.get("hostname"), transport="SSH / Netmiko")
+
+    def stamp():
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    def record(key, target):
+        try:
+            state = ios.read(target)
+        except ios.IOSFault:
+            with state_lock:
+                cache[key] = {"snapshot": None, "status": "indisponível", "observed_at": stamp()}
+            raise
+        public = {k: state[k] for k in PUBLIC_SNAPSHOT if k in state}
+        ident = state.get("identity", {})
+        public.update(identity_scope=ident.get("scope"), serial_declared=ident.get("serial_declared"),
+                      serial_match=ident.get("serial_match"), version=ident.get("version"))
+        public["observed_at"] = stamp()
+        with state_lock:
+            cache[key] = dict(snapshot=public, status="online", observed_at=public["observed_at"])
+        return public
+
+    @app.get("/")
+    def index():
+        if "nonce" not in session:
+            session["nonce"] = secrets.token_urlsafe(32)
+        return render_template("index.html", csrf_token=session["nonce"])
+
+    @app.get("/api/scenario")
+    def get_scenario():
+        return jsonify(**{**spec, "nodes": [public_node(k) for k in nodes],
+                          "mode": "fixture" if fixture else "lab"})
+
+    @app.get("/api/nodes/<key>")
+    def node_details(key):
+        node = public_node(key)
+        with state_lock:
+            snapshot = cache.get(key, {}).get("snapshot")
+        return jsonify(node=node, snapshot=snapshot)
+
+    @app.post("/api/unlock")
+    def unlock():
+        code = data_fields(("code",), ("code",))["code"]
+        now = time.monotonic()
+        with state_lock:
+            while failed_unlocks and failed_unlocks[0] < now - 60:
+                failed_unlocks.popleft()
+            if len(failed_unlocks) >= 12:
+                abort(429, description="Aguarde um minuto antes de autorizar outra vez.")
+            if not isinstance(code, str) or not code.isascii() or not hmac.compare_digest(operator, code):
+                failed_unlocks.append(now)
+                abort(403, description="Código local inválido.")
+            failed_unlocks.clear()
+        session["operator_until"] = time.time() + 900
+        return jsonify(ok=True, expires_in=900)
+
+    @app.post("/api/nodes/<key>/read")
+    def read_node(key):
+        node = get_node(key)
+        data_fields(())
+        target = settings.target(node, fixture)
+        with device_locks[key]:
+            snapshot = record(key, target)
+        return jsonify(snapshot=snapshot, node=public_node(key))
+
+    @app.post("/api/nodes/<key>/running")
+    def full_running(key):
+        authorized()
+        data_fields(())
+        target = settings.target(get_node(key), fixture)
+        with device_locks[key]:
+            state = ios.read(target)
+            ios.authorized(state["identity"])
+        return jsonify(content=state["running"], hostname=state["hostname"], source="show running-config",
+                       revision=state["revision"])
+
+    @app.post("/api/nodes/<key>/validate")
+    @app.post("/api/nodes/<key>/preview")
+    def preview(key):
+        op = desired()
+        target = settings.target(get_node(key), fixture)
+        with device_locks[key]:
+            plan = ios.prepare(target, op)
+        outward = {k: plan[k] for k in ("revision", "patch", "rows", "hostname", "serial") if k in plan}
+        if request.path.endswith("/preview"):
+            token = secrets.token_urlsafe(32)
+            with state_lock:
+                now = time.monotonic()
+                expired = [k for k, v in previews.items() if v[0] < now or v[1:3] == (session["nonce"], key)]
+                for old in expired:
+                    del previews[old]
+                if len(previews) >= 512:
+                    abort(429, description="Há muitas prévias pendentes. Aguarde a expiração.")
+                previews[token] = (now + 300, session["nonce"], key, op, plan["revision"])
+            outward.update(token=token, expires_in=300)
+        return jsonify(outward)
+
+    @app.post("/api/nodes/<key>/apply")
+    def apply(key):
+        authorized()
+        target = settings.target(get_node(key), fixture)
+        payload = data_fields(("token", "save"), ("token", "save"))
+        token = payload["token"]
+        if not isinstance(token, str) or len(token) > 80 or type(payload["save"]) is not bool:
+            abort(400, description="Confirme uma prévia válida e escolha se deseja salvar.")
+        with state_lock:
+            plan = previews.get(token)
+            if not plan or plan[0] <= time.monotonic() or plan[1:3] != (session["nonce"], key):
+                abort(409, description="Prévia expirada ou de outra caixa. Releia e gere outra.")
+            del previews[token]
+        with device_locks[key]:
+            with state_lock:
+                cache.pop(key, None)
+            result = ios.apply(target, plan[3], plan[4], save=payload["save"])
+        return jsonify({k: result[k] for k in ("status", "message", "rows", "patch", "hostname", "serial",
+                                               "revision", "saved", "persistence", "details") if k in result})
+
+    @app.route("/api/nodes/<key>/backups", methods=["GET", "POST"])
+    def backups(key):
+        target = settings.target(get_node(key), fixture)
+        if request.method == "GET":
+            return jsonify(backups=archive.list_backups(target))
+        fields = data_fields(("source",), ("source",))
+        if fields["source"] not in ("running", "startup"):
+            abort(400, description="Selecione running ou startup.")
+        with device_locks[key]:
+            result = archive.capture(target, fields["source"])
+        return jsonify(backup=result), 201
+
+    @app.post("/api/nodes/<key>/compare")
+    def compare(key):
+        target = settings.target(get_node(key), fixture)
+        fields = data_fields(("backup_id",), ("backup_id",))
+        with device_locks[key]:
+            return jsonify(archive.compare_backup(target, fields["backup_id"]))
+
+    return app
+
+
+def serve(app, default_port=5192):
+    app.run(host="127.0.0.1", port=int(os.environ.get("CAMPUS_PORT", default_port)),
+            debug=False, threaded=True, use_reloader=False)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    serve(create_app())

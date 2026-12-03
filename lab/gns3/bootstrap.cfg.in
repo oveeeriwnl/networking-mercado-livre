@@ -1,4 +1,4 @@
-! GNS3: somente no switch novo, pela console. Substitua @@MGMT_PORT@@.
+! GNS3: somente no switch novo, pela console. Renderize com lab/campus/gns3.py.
 ! Crie a conta local mlops de privilege 15 na console privada antes deste bloco.
 configure terminal
 hostname SW-BOOT
@@ -14,7 +14,7 @@ interface @@MGMT_PORT@@
  no shutdown
 exit
 interface Vlan99
- ip address 10.253.77.3 255.255.255.240
+ ip address @@MGMT_IP@@ @@MGMT_MASK@@
  no shutdown
 exit
 crypto key generate rsa general-keys label ML-HOST modulus 2048

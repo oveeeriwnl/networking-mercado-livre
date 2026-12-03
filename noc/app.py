@@ -9,7 +9,7 @@ import sqlite3
 from flask import Flask, abort, jsonify, render_template, request, session
 from werkzeug.exceptions import HTTPException
 
-from . import inventory, links, protocol
+from . import backups, compare as comparison, inventory, links, protocol
 
 
 def create_app():
@@ -88,6 +88,26 @@ def create_app():
             target = inventory.get_target(db, allowed, tid)
             result = links.observe(db, allowed, target, protocol.read(target))
         return jsonify(result)
+
+    def selected_target(tid):
+        with closing(inventory.connect()) as db:
+            return inventory.get_target(db, inventory.profiles(), tid)
+
+    @app.route("/api/targets/<int:tid>/backups", methods=["GET", "POST"])
+    def target_backups(tid):
+        target = selected_target(tid)
+        if request.method == "GET":
+            return jsonify(backups=backups.list_backups(target))
+        data = request.get_json()
+        if set(data) - {"source"} or data.get("source", "running") not in ("running", "startup"):
+            abort(400, description="Escolha running ou startup como fonte da cópia.")
+        result = backups.capture(target, source=data.get("source", "running"))
+        return jsonify(backup=result), 201
+
+    @app.post("/api/targets/<int:tid>/compare")
+    def compare_target(tid):
+        target = selected_target(tid)
+        return jsonify(comparison.compare(target, request.get_json()))
 
     @app.post("/api/targets/<int:tid>/preview")
     def preview(tid):

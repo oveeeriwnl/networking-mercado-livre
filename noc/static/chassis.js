@@ -1,5 +1,5 @@
 // Malha procedural com projeção em perspectiva. Desenha sob demanda, sem recursos externos.
-const PALETTE = {up:"#82d5af", down:"#f0a076", "admin-down":"#9cacc4", unknown:"#909c9d"};
+const PALETTE = {up:"#82f3b8", down:"#ffac86", "admin-down":"#b4a8fa", unknown:"#91a1b7"};
 const LIMIT = 24;
 const byId = (id) => document.getElementById(id);
 const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
@@ -17,7 +17,7 @@ export class Chassis {
     this.select=onSelect;
     this.canvas=byId("chassis");
     this.ctx=this.canvas.getContext("2d");
-    this.flat=!this.ctx;
+    this.flat=!this.ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.ports=[];
     this.page=0;
     this.hits=[];
@@ -75,7 +75,7 @@ export class Chassis {
     else window.addEventListener("resize",()=>this.redraw());
     this.show();
   }
-  reset() {this.yaw=-.29;this.pitch=.39;this.zoom=1;this.redraw();}
+  reset() {this.yaw=-.49;this.pitch=.54;this.zoom=1;this.redraw();}
   scale(ratio) {this.zoom=clamp(this.zoom*ratio,.65,1.8);this.redraw();}
   setPorts(ports,selected) {
     this.ports=ports;
@@ -126,16 +126,16 @@ export class Chassis {
     }
     c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
     const sy=Math.sin(this.yaw),cy=Math.cos(this.yaw),sp=Math.sin(this.pitch),cp=Math.cos(this.pitch);
-    const scale=Math.min(w/12.4,h/4.55)*this.zoom;
+    const scale=Math.min(w/11.5,h/4.45)*this.zoom;
     const project=([x,y,z])=>{
       const xr=x*cy+z*sy,zr=-x*sy+z*cy;
       const yp=y*cp-zr*sp,zp=y*sp+zr*cp,f=17/(17-zp);
-      return [w*.5+xr*scale*f,h*.51-yp*scale*f,zp];
+      return [w*.5+xr*scale*f,h*.47-yp*scale*f,zp];
     };
     // Sombra de apoio abaixo do equipamento.
-    const floor=c.createRadialGradient(w*.5,h*.77,4,w*.5,h*.77,Math.max(20,w*.31));
-    floor.addColorStop(0,"rgba(6,16,18,.46)");floor.addColorStop(1,"rgba(6,16,18,0)");
-    c.save();c.translate(w*.5,h*.77);c.scale(1,.16);c.translate(-w*.5,-h*.77);
+    const floor=c.createRadialGradient(w*.5,h*.78,4,w*.5,h*.78,Math.max(20,w*.43));
+    floor.addColorStop(0,"rgba(0,0,6,.90)");floor.addColorStop(1,"rgba(6,16,18,0)");
+    c.save();c.translate(w*.5,h*.77);c.scale(1,.20);c.translate(-w*.5,-h*.77);
     c.fillStyle=floor;c.fillRect(0,h*.77-w*.4,w,w*.8);c.restore();
     const faces=[[],[]];
     const face=(vertices,color,layer=0,key=null)=>{
@@ -156,7 +156,7 @@ export class Chassis {
     const front=(x,y,X,Y,z,color,key=null)=>face([[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]],color,1,key);
     const lid=(x,z,X,Z,y,color)=>face([[x,y,Z],[X,y,Z],[X,y,z],[x,y,z]],color,1);
     // Corpo, orelhas de rack e linha de junção da tampa.
-    box(-4.75,-.64,-1.55,4.75,.64,1.55,this.logical?["#455668","#2b3b51","#83929c"]:["#445256","#2c4144","#7d8987"]);
+    box(-4.75,-.64,-1.55,4.75,.64,1.55,this.logical?["#414a6b","#283149","#8396b9"]:["#50576a","#2d3448","#8b95af"]);
     for(const x of [-5.06,4.75]) box(x,-.63,1.30,x+.31,.63,1.55,["#728180","#445558","#879591"]);
     front(-4.74,.54,4.74,.58,1.554,"#9ea8a0");
     front(-4.74,-.60,4.74,-.55,1.554,"#25393c");
@@ -164,9 +164,15 @@ export class Chassis {
       front(x-.055,y-.065,x+.055,y+.065,1.558,"#283b3c");
       front(x-.032,y-.012,x+.032,y+.012,1.559,"#b1bab2");
     }
-    for(let i=0;i<20;i++) {
-      const x=.9+i*.15;
-      lid(x,-1.12,x+.055,-.16,.645,"#515e5f");
+    const sheen=c.createLinearGradient(w*.19,h*.2,w*.85,h*.65);
+    sheen.addColorStop(0,"#a3b4c8");sheen.addColorStop(.42,"#75849d");sheen.addColorStop(1,this.logical?"#455675":"#4f5d72");
+    lid(-4.70,-1.5,4.70,1.5,.643,sheen);
+    // Junos usa módulos de dados; o switch Linux representa duas interfaces veth por padrão.
+    const slots=this.logical?32:18;
+    for(let i=0;i<slots;i++) {
+      const x=this.logical?-1.4+i*.13:1+i*.145;
+      lid(x,-1.15,x+.05,-.05,.646,"#424d60");
+      lid(x+.047,-1.15,x+.068,-.05,.647,"#8695a8");
     }
     for(let i=0;i<9;i++) front(-4.53+i*.115,-.21,-4.48+i*.115,.16,1.56,"#243438");
     front(-4.54,.28,-3.58,.33,1.562,"#b4c4a8");
@@ -188,28 +194,28 @@ export class Chassis {
       stamps.push({x:1.62,y:.24,size:.19,text:this.deviceName||"",color:"#d3d9d0"});
     }
     const columns=Math.min(12,Math.max(1,ports.length));
-    const start=-3.17, span=7.55, step=Math.min(sparse?.92:.69,span/columns);
+    const start=-3.17, span=7.55, step=Math.min(sparse?1.22:.69,span/columns);
     ports.forEach((port,i)=>{
       const x=start+(i%columns)*step, y=ports.length>12?(i<12?.07:-.45):-.22;
-      const pw=Math.min(sparse?.68:.51,step*.83), z=1.57,active=port.name===this.selected;
+      const pw=Math.min(sparse?.86:.51,step*.83), z=1.57,active=port.name===this.selected;
       const key=port.matches?port.name:null;
       // Junos pode anunciar interfaces internas e lógicas. Cada célula é um registro de RPC.
       if(this.logical){
-        front(x-.025,y-.02,x+pw+.025,y+.35,z,active?"#e9da85":"#778b97",key);
+        front(x-.025,y-.02,x+pw+.025,y+.35,z,active?"#d7ddff":"#778b97",key);
         front(x,y,x+pw,y+.33,z+.01,"#354959",key);
         front(x+.04,y+.24,x+pw-.04,y+.30,z+.015,PALETTE[port.status]||PALETTE.unknown,key);
         stamps.push({x:x+.03,y:y+.205,size:.10,text:String(i+1+this.page*LIMIT),color:"#e2e9e7"});
         return;
       }
-      front(x-.045,y-.05,x+pw+.045,y+.39,z,active?"#e9da85":port.matches?"#93a29f":"#596565",key);
+      front(x-.045,y-.05,x+pw+.045,y+.39,z,active?"#d7ddff":port.matches?"#93a29f":"#596565",key);
       front(x,y,x+pw,y+.34,z+.008,"#172a2e",key);
       front(x+.06,y+.12,x+pw-.06,y+.30,z+.012,"#07171b",key);
       for(let n=0;n<6;n++) {
         const pin=x+.075+n*(pw-.15)/6;
         front(pin,y+.05,pin+.019,y+.11,z+.015,"#a29870",key);
       }
-      front(x,y+.365,x+.17,y+.435,z+.018,port.matches?(PALETTE[port.status]||PALETTE.unknown):"#566463",key);
-      if(ports.length<=12)stamps.push({x:x-.01,y:y-.1,size:.125,text:port.name,color:port.matches?"#e0e5dc":"#92a19c"});
+      front(x,y+.365,x+.22,y+.46,z+.018,port.matches?(PALETTE[port.status]||PALETTE.unknown):"#566463",key);
+      if(ports.length<=12)stamps.push({x:x-.01,y:y-.1,size:.15,text:port.name,color:port.matches?"#e0e5dc":"#92a19c"});
       if(port.matches&&sparse){
         const hint=port.vlans.join(",");
         stamps.push({x:x+.21,y:y+.433,size:.10,text:hint?"V"+hint:"—",color:"#d1d9c9"});
@@ -222,6 +228,7 @@ export class Chassis {
         c.fillStyle=f.color;c.beginPath();
         for(let i=0;i<f.pts.length;i++){const p=f.pts[i];if(i)c.lineTo(p[0],p[1]);else c.moveTo(p[0],p[1]);}
         c.closePath();c.fill();
+        if(f.key && Object.values(PALETTE).includes(f.color)) {c.save();c.shadowBlur=5;c.shadowColor=f.color;c.fill();c.restore();}
         if(f.key) this.hits.push({key:f.key,points:f.pts});
       }
     }

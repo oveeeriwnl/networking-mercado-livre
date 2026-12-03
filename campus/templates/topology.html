@@ -1,0 +1,29 @@
+<section id="mapa" class="atlas-topology" aria-labelledby="topo-title" hidden>
+  <div class="topo-heading">
+    <div><h2 id="topo-title">Topologia do campus</h2><p id="topo-summary"></p></div>
+    <form class="topo-search" id="topo-search-form" role="search" aria-label="Busca na topologia">
+      <label for="map-search">Localizar nó</label>
+      <div><input id="map-search" type="search" list="topo-options" placeholder="Nome, IP ou serial" autocomplete="off"><datalist id="topo-options"></datalist><button type="submit">Localizar</button></div>
+    </form>
+  </div>
+  <p class="topo-feedback" id="topo-feedback" role="status"></p>
+  <div class="topo-surface">
+    <div class="topo-canvas">
+      <div class="topo-viewport" id="topo-viewport" tabindex="0" role="region" aria-label="Mapa lógico do campus">
+        <svg id="topo-graph" role="group" aria-label="Equipamentos e interfaces do campus"></svg>
+      </div>
+      <div class="topo-controls">
+        <div class="topo-legend"><span><i></i>Declarado</span><span><i class="known"></i><span id="topo-observed-label">Descoberto</span></span></div>
+        <details class="topo-state-key"><summary>Estado das pontas</summary>
+          <ul><li><i class="up" aria-hidden="true">●</i>Up</li><li><i class="down" aria-hidden="true">×</i>Down</li><li><i class="admin" aria-hidden="true">■</i>Admin down</li><li><i class="unknown" aria-hidden="true">◇</i>Desconhecido</li></ul>
+        </details>
+        <div class="topo-zoom" aria-label="Escala do mapa"><button id="map-minus" aria-label="Reduzir mapa">−</button><output id="scale" aria-live="off">100%</output><button id="map-plus" aria-label="Ampliar mapa">+</button><button id="map-reset" title="Repor escala" aria-label="Repor escala do mapa">1:1</button></div>
+      </div>
+    </div>
+    <div class="topo-inspect" aria-live="polite" aria-atomic="true" id="topo-inspect"></div>
+  </div>
+  <div class="topo-ledger">
+    <h3>Enlaces</h3>
+    <ul id="topo-edges" aria-label="Enlaces e interfaces do campus"></ul>
+  </div>
+</section>

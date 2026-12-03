@@ -1,0 +1,71 @@
+<section id="configuracao" class="op-page" hidden aria-labelledby="review-title">
+  <div class="op-top">
+    <div><h2 id="review-title">Revisão de configuração</h2><p>Compare a leitura da caixa com as mudanças que deseja enviar.</p></div>
+    <button id="reread" type="button">Reler equipamento</button>
+  </div>
+  <div class="op-switch" aria-label="Coluna de revisão">
+    <button type="button" data-column="observed" aria-controls="observed-pane" aria-pressed="false">Running atual</button>
+    <button type="button" data-column="proposal" aria-controls="proposal-pane" aria-pressed="true">Proposta do portal</button>
+  </div>
+  <div class="op-review" data-column-view="proposal">
+    <section id="observed-pane" class="op-pane">
+      <header class="op-pane-head"><div class="op-token" aria-hidden="true">›_</div><div><h3>Running atual</h3><span id="reading-origin">Aguardando leitura</span></div></header>
+      <div class="op-pane-body">
+        <p id="read-label" class="op-reading"></p>
+        <p id="read-warning" class="op-alert" hidden></p>
+        <div id="observed-values" hidden>
+          <div class="op-rule"><span>Hostname observado</span><code id="observed-host"></code></div>
+          <div id="vlan-observation"><div class="op-subhead"><h4>VLANs ativas</h4><code>show vlan brief</code></div>
+            <div class="op-vlan-list" role="region" tabindex="0" aria-label="VLANs ativas da leitura"><table><thead><tr><th scope="col">ID</th><th scope="col">Nome observado</th></tr></thead><tbody id="observed-vlans"></tbody></table></div>
+          </div>
+        </div>
+        <details id="private-reading" class="op-private"><summary>Running-config integral</summary>
+          <p>Conteúdo privado desta caixa. A abertura exige autorização local.</p>
+          <div class="op-actions"><button type="button" id="open-raw">Abrir running-config</button><button type="button" id="close-raw" hidden>Ocultar e limpar</button></div>
+          <p id="raw-msg" role="status"></p><pre id="raw-text" class="op-raw" hidden></pre>
+        </details>
+      </div>
+    </section>
+    <section id="proposal-pane" class="op-pane">
+      <header class="op-pane-head"><div class="op-token op-change" aria-hidden="true">±</div><div><h3>Proposta do portal</h3><span id="draft-status">Rascunho editável</span></div></header>
+      <div class="op-pane-body">
+        <form id="draft">
+          <label class="op-label" for="host">Hostname proposto</label>
+          <input id="host" class="op-input" maxlength="63" autocomplete="off" spellcheck="false">
+          <fieldset id="vl-field"><legend>VLANs propostas</legend>
+            <div class="op-row-head" aria-hidden="true"><span>ID</span><span>Nome desejado</span></div><div id="vlan-draft"></div>
+            <button type="button" id="add-vlan">+ Adicionar VLAN</button>
+          </fieldset>
+          <div class="op-actions op-propose-actions"><button id="preview" type="submit" class="op-primary">Gerar prévia</button><button id="validate" type="button">Somente validar</button></div>
+        </form>
+        <div id="patch-box" hidden><div class="op-subhead"><h4>Patch calculado</h4><span id="patch-count"></span></div><pre id="patch" aria-label="Comandos da proposta"></pre></div>
+      </div>
+    </section>
+  </div>
+  <p id="edit-msg" role="status" class="op-msg"></p>
+  <section id="diff-box" class="op-results" hidden>
+    <div class="op-subhead"><h3>Diferenças por item</h3><span id="revision"></span></div>
+    <p id="diff-counts" class="op-counts"></p>
+    <div class="op-table-wrap" role="region" tabindex="0" aria-label="Comparação da proposta"><table><thead><tr><th scope="col">Item</th><th scope="col">Observado</th><th scope="col">Proposto</th><th scope="col">Resultado</th></tr></thead><tbody id="diff-rows"></tbody></table></div>
+  </section>
+  <div id="apply-box" class="op-apply" hidden>
+    <div><label><input type="checkbox" id="confirm"> Confirmo a aplicação desta prévia na caixa selecionada</label><label><input type="checkbox" id="save"> Salvar após verificar a aplicação</label></div>
+    <button type="button" id="apply" disabled>Aplicar prévia</button>
+  </div>
+</section>
+<section id="backups" class="op-page" hidden aria-labelledby="history-title">
+  <div class="op-top"><div><h2 id="history-title">Histórico de backups</h2><p id="backup-target"></p></div><button id="backup-refresh" type="button">Atualizar histórico</button></div>
+  <div class="op-capture"><label for="source">Fonte da cópia</label><select id="source"><option value="running">running-config</option><option value="startup">startup-config</option></select><button id="make-backup" class="op-primary" type="button">Criar backup</button></div>
+  <p id="backup-msg" role="status" class="op-msg"></p>
+  <div id="history" aria-live="polite" aria-busy="false"></div>
+  <section id="backup-diff" class="op-results" hidden>
+    <div class="op-subhead"><h3>Backup × leitura atual</h3><span id="baseline-label"></span></div>
+    <p id="backup-counts" class="op-counts"></p><p id="backup-coverage"></p>
+    <div class="op-table-wrap" role="region" tabindex="0" aria-label="Comparação do backup"><table><thead><tr><th scope="col">Item</th><th scope="col">Observado agora</th><th scope="col">Esperado no backup</th><th scope="col">Resultado</th></tr></thead><tbody id="backup-rows"></tbody></table></div>
+  </section>
+</section>
+<dialog id="unlock-box" class="op-dialog" aria-labelledby="unlock-title">
+  <form id="unlock-form"><h2 id="unlock-title">Autorizar sessão local</h2><p id="unlock-context"></p><label for="operator-code">Código do operador</label><input type="password" id="operator-code" required autocomplete="off" spellcheck="false">
+    <p id="unlock-msg" role="status"></p><div class="op-actions"><button type="submit" class="op-primary">Autorizar</button><button id="cancel-unlock" type="button">Cancelar</button></div>
+  </form>
+</dialog>

@@ -85,3 +85,31 @@ class Panel(unittest.TestCase):
         with patch("noc.app.protocol.apply") as apply:
             self.assertEqual(self.post(f"/api/targets/{self.a}/apply", {"token":token}).status_code, 400)
             apply.assert_not_called()
+
+    def test_copia_avulsa_exige_sessao_e_fonte_tipadas(self):
+        url = f"/api/targets/{self.a}/backups"
+        with patch("noc.app.backups.capture") as capture:
+            self.assertEqual(self.client.post(url, json={}).status_code, 403)
+            for body in ({"source": "candidate"}, {"source": []}, {"ip": "198.18.68.3"}):
+                self.assertEqual(self.post(url, body).status_code, 400)
+            capture.assert_not_called()
+            capture.return_value = {"sha256": "b" * 64, "source": "running"}
+            response = self.post(url, {})
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.json, {"backup": capture.return_value})
+            self.assertEqual(capture.call_args.args[0]["id"], self.a)
+            self.assertEqual(capture.call_args.kwargs, {"source": "running"})
+
+    def test_lista_de_copias_e_comparacao_respeitam_o_alvo(self):
+        url = f"/api/targets/{self.b}"
+        with patch("noc.app.backups.list_backups", return_value=[]) as saved:
+            self.assertEqual(self.client.get(url + "/backups").json, {"backups": []})
+            self.assertEqual(saved.call_args.args[0]["id"], self.b)
+        with patch("noc.app.comparison.compare", return_value={"rows": []}) as compare:
+            self.assertEqual(self.client.get(url + "/compare").status_code, 405)
+            self.assertEqual(self.client.post(url + "/compare", json={}).status_code, 403)
+            self.assertEqual(self.post("/api/targets/9999/compare", {"baseline": "pdf"}).status_code, 400)
+            compare.assert_not_called()
+            self.assertEqual(self.post(url + "/compare", {"baseline": "pdf"}).json, {"rows": []})
+            target, data = compare.call_args.args
+            self.assertEqual((target["id"], data), (self.b, {"baseline": "pdf"}))

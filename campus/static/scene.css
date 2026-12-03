@@ -1,0 +1,180 @@
+/* The studio lighting is painted with the model so the material stays consistent at every size. */
+.chassis-wrap {
+  position: relative;
+  isolation: isolate;
+  height: var(--stage-height, clamp(270px, 28vw, 400px));
+  min-width: 0;
+  overflow: hidden;
+  background: #20292e;
+  color: #d7e1e3;
+}
+.chassis-wrap[data-light="warm"], .chassis-wrap[data-light="quente"] { background: #373630; }
+.chassis-wrap > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.chassis-wrap > canvas:focus-visible { outline: 2px solid #a6e4eb; outline-offset: -4px; }
+.chassis-wrap :is(canvas, div, button)[hidden] { display: none; }
+.chassis-wrap .view-tools {
+  position: absolute;
+  z-index: 2;
+  inset: auto 14px 12px auto;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  max-width: calc(100% - 28px);
+  padding: 3px;
+  border: 1px solid #69777b;
+  border-radius: 6px;
+  background: #253036;
+}
+.chassis-wrap .view-tools button {
+  border: 0;
+  border-radius: 3px;
+  min-height: 30px;
+  margin: 0;
+  padding: 3px 9px;
+  background: transparent;
+  color: #e1e9e8;
+  font: 550 .78rem/1.3 system-ui, sans-serif;
+}
+.chassis-wrap .view-tools button:hover { background: #3e4b50; }
+.chassis-wrap .view-tools button:focus-visible, .flat-port-hit:focus-visible {
+  outline: 2px solid #a6e4eb;
+  outline-offset: 1px;
+}
+.chassis-wrap .view-tools button:disabled { opacity: .7; }
+.chassis-wrap > [id$="flat-chassis"] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flat-bezel {
+  position: relative;
+  container-type: inline-size;
+  flex: none;
+  width: 90%;
+  background: #576369;
+  box-shadow: inset 0 2px #b4bdbc, inset 0 -2px #303e45;
+}
+.flat-bezel::before, .flat-bezel::after {
+  content: "";
+  position: absolute;
+  top: 3%;
+  bottom: 3%;
+  width: 1.8%;
+  background: #78858a;
+  border-block: 1px solid #849094;
+}
+.flat-bezel::before { right: 100%; }
+.flat-bezel::after { left: 100%; }
+.flat-bezel > * { position: absolute; box-sizing: border-box; }
+.flat-label {
+  display: grid;
+  align-content: center;
+  gap: .3cqw;
+  padding-inline: .8cqw;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  background: #26323a;
+  color: #f3f6f3;
+}
+.flat-label strong { font: 650 1.92cqw/1.12 system-ui,sans-serif; }
+.flat-label small { color: #ced9d9; font: 500 1.30cqw/1.12 system-ui,sans-serif; }
+.flat-panel { background: #323d42; }
+.flat-panel[data-kind="ethernet"], .flat-panel[data-kind="uplink"] {
+  background: #39464c;
+  box-shadow: inset 0 0 0 .30cqw #737e82;
+}
+.flat-panel[data-kind="uplink"] {
+  color: #ccd4d3;
+  font: 600 .97cqw/1.2 system-ui,sans-serif;
+  padding: .8cqw;
+}
+.flat-panel[data-kind="module"] {
+  background: #687276;
+  box-shadow: inset 0 0 0 .34cqw #333e45;
+}
+.flat-panel[data-kind="module"]::before {
+  content: "";
+  position: absolute;
+  inset: 24% 10%;
+  background: repeating-linear-gradient(90deg,#303b40 0 3.4%,transparent 3.4% 11%);
+}
+.flat-socket {
+  pointer-events: none;
+  background: #111b20;
+  box-shadow: inset 0 0 0 .20cqw #adb5b6, inset 0 0 0 .37cqw #566469;
+}
+.flat-socket::before {
+  content: "";
+  position: absolute;
+  inset: 16% 13% 15%;
+  background:
+    linear-gradient(#647277,#647277) 50% 100% / 48% 17% no-repeat,
+    repeating-linear-gradient(90deg,#c3af8c 0 5%,#3d3e38 5% 12.5%) 50% 0 / 92% 22% no-repeat;
+}
+.flat-socket[data-kind="sfp"]::before {
+  background: none;
+  border-block-end: .27cqw solid #a0b1b5;
+  border-block-start: .12cqw solid #627377;
+}
+.flat-socket::after {
+  content: "";
+  position: absolute;
+  top: -14%;
+  right: 3%;
+  width: 19%;
+  height: 9%;
+  background: #878f8e;
+}
+.flat-socket[data-state="up"]::after { background: #81dfb2; }
+.flat-socket[data-state="down"]::after { background: #ff8c84; }
+.flat-socket[data-state="disabled"]::after { background: #ebbd66; }
+.flat-socket.is-selected { outline: .26cqw solid #b7eff3; }
+.chassis-wrap button.flat-port-hit {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+.chassis-wrap button.flat-port-hit:focus-visible { outline: 2px solid #b7eff3; outline-offset: 0; }
+/* On small displays the native logical-interface selector is a full-size alternative. */
+#interface-pick { min-height: 44px; }
+.scene-model-readout {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 4px 8px;
+  color: #e6eded;
+  border-left: 2px solid #91a2a5;
+  background: #263137;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.scene-model-readout strong { font: 650 .83rem/1.25 system-ui,sans-serif; }
+.scene-model-readout small { margin-inline-start: 8px; color: #c5d2d1; font: 500 .70rem/1.25 system-ui,sans-serif; }
+/* A legible in-place engraving needs only its screen-reader transcription. */
+.scene-model-readout[data-compact="false"] {
+  width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap;
+}
+@media (max-width:640px) {
+  .chassis-wrap { height: var(--stage-height-mobile, 228px); }
+  .chassis-wrap .view-tools { inset-inline-end: 8px; bottom: 8px; }
+  .chassis-wrap .view-tools button { min-height: 33px; }
+  .flat-bezel { width: 91%; }
+}

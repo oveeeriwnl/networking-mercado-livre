@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Atlas Campus · núcleo e dois acessos</title>
+  <rect width="32" height="32" rx="5" fill="#192d2f"/>
+  <path d="M16 10v5M7 20v-5h18v5" fill="none" stroke="#e5f2ee" stroke-width="2"/>
+  <path d="M9 2h12l3 3v6H9z" fill="#c8baff"/>
+  <path d="M1 20h12v9H1zm18 0h12v9H19z" fill="#8bdcc6"/>
+  <g fill="#192d2f">
+    <path d="M11 6h3v2h-3zm5 0h3v2h-3zM3 24h3v2H3zm5 0h3v2H8zm13 0h3v2h-3zm5 0h3v2h-3z"/>
+  </g>
+</svg>

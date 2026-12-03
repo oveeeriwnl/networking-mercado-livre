@@ -1,0 +1,118 @@
+{
+  "name": "ml-campus",
+  "mgmt": {
+    "network": "ml-campus-mgmt",
+    "subnet": "172.31.247.0/28",
+    "ipv6_subnet": "fd42:6d6c:247::/64",
+    "vrf": "clab-mgmt",
+    "ssh_port": 22
+  },
+  "transit": {
+    "vlan": 901,
+    "name": "CAMPUS_TRANSITO",
+    "subnet": "10.247.1.0/29"
+  },
+  "loopback": {
+    "node": "r1",
+    "interface": "Loopback0",
+    "address": "10.247.255.1",
+    "prefix": "10.247.255.1/32"
+  },
+  "vlans": {
+    "10": "VLAN_DADOS",
+    "20": "VLAN_VOZ",
+    "50": "VLAN_SEGURANÇA"
+  },
+  "nodes": [
+    {
+      "id": "core-01",
+      "name": "CORE-01",
+      "role": "core",
+      "ip": "172.31.247.2",
+      "port": 22,
+      "platform": "Cisco IOL L2",
+      "kind": "cisco_iol",
+      "type": "L2",
+      "mgmt_interface": "Ethernet0/0",
+      "transit_ip": "10.247.1.1",
+      "mgmt_ipv6": "fd42:6d6c:247::2"
+    },
+    {
+      "id": "access-01",
+      "name": "ACCESS-01",
+      "role": "access",
+      "ip": "172.31.247.3",
+      "port": 22,
+      "platform": "Cisco IOL L2",
+      "kind": "cisco_iol",
+      "type": "L2",
+      "mgmt_interface": "Ethernet0/0",
+      "transit_ip": "10.247.1.2",
+      "mgmt_ipv6": "fd42:6d6c:247::3"
+    },
+    {
+      "id": "access-02",
+      "name": "ACCESS-02",
+      "role": "access",
+      "ip": "172.31.247.4",
+      "port": 22,
+      "platform": "Cisco IOL L2",
+      "kind": "cisco_iol",
+      "type": "L2",
+      "mgmt_interface": "Ethernet0/0",
+      "transit_ip": "10.247.1.3",
+      "mgmt_ipv6": "fd42:6d6c:247::4"
+    },
+    {
+      "id": "r1",
+      "name": "R1",
+      "role": "router",
+      "ip": "172.31.247.5",
+      "port": 22,
+      "platform": "Cisco IOL L3",
+      "kind": "cisco_iol",
+      "type": "iol",
+      "mgmt_interface": "Ethernet0/0",
+      "transit_ip": "10.247.1.4",
+      "mgmt_ipv6": "fd42:6d6c:247::5"
+    }
+  ],
+  "links": [
+    {
+      "a": "core-01",
+      "a_port": "Ethernet0/1",
+      "b": "access-01",
+      "b_port": "Ethernet0/1",
+      "mode": "trunk",
+      "allowed_vlans": [
+        10,
+        20,
+        50,
+        901
+      ]
+    },
+    {
+      "a": "core-01",
+      "a_port": "Ethernet0/2",
+      "b": "access-02",
+      "b_port": "Ethernet0/1",
+      "mode": "trunk",
+      "allowed_vlans": [
+        10,
+        20,
+        50,
+        901
+      ]
+    },
+    {
+      "a": "core-01",
+      "a_port": "Ethernet0/3",
+      "b": "r1",
+      "b_port": "Ethernet0/1",
+      "mode": "dot1q-transit",
+      "allowed_vlans": [
+        901
+      ]
+    }
+  ]
+}

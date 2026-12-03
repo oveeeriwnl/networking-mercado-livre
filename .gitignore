@@ -40,3 +40,23 @@ host_ecdsa
 
 !lab/vpn/libreswan.conf
 !lab/vpn/swanctl.conf
+
+# Estado e autorização locais do campus Cisco
+operator-code
+fixture-known-hosts
+fixture-password
+fixture-ios/
+.campus-fixture
+
+# Mídias privadas e arquivos de execução gerados pelo GNS3
+*.iso
+*.vmdk
+*.vdi
+*.raw
+*.iou
+*.iourc
+iourc
+.iourc
+*.gns3project
+*.gns3p
+project-files/

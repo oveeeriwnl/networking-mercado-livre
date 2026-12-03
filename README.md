@@ -1,23 +1,20 @@
-# Networking Mercado Livre · Laboratório no WSL
+# Atlas Campus · Laboratório Networking Mercado Livre
 
-Aplicação Flask para configurar hostname e VLANs em um switch Cisco L2 por SSH com Netmiko. A tela mostra o estado anterior e compara o valor solicitado com o valor relido. A Parte 2 planeja a automação de uma VPN IPsec entre FortiGate e Palo Alto.
+A demonstração principal usa **dois switches Linux**. O painel Flask lê e configura as bridges pelo subsistema NETCONF sobre SSH. Dois hosts nas extremidades permitem verificar a VLAN 20 nos quadros que atravessam o tronco. O roteiro da banca começa na console de um projeto GNS3 isolado e usa endereços internos aos convidados. A matrícula usa as chaves públicas lidas nos consoles de cada nó. [Montagem da demonstração Linux](docs/GNS3-LINUX.md) · [Relatório de aceite GNS3](docs/ACEITE-GNS3.md)
 
-**Estado da entrega.** O Flask rodou no WSL 2 do Windows de teste. O navegador abriu o formulário e o ciclo de aplicação, reaplicação e divergência foi demonstrado com CLI simulada. O WSL `JuniperLab` tinha Docker e Containerlab, mas o preflight encontrou a imagem Cisco L2 ausente e encerrou antes do deploy. Aceitação pelo IOS, persistência nele e releitura real de `Ç` aguardam mídia autorizada. [Inventário e montagem](docs/LAB.md) · [Testes e capturas](docs/EVIDENCIAS.md) · [Plano VPN](docs/PLANO_VPN_IPSEC.md) · [Roteiro de entrevista](docs/ENTREVISTA.md).
+| Trilha | O que a banca pode verificar |
+|---|---|
+| **Principal · Linux funcional** | Em GNS3 Server 2.2.61, o painel `noc.app` configurou S1 e S2 por NETCONF/SSH. A e B tiveram 2/2 respostas em cada sentido. No tronco, os 32 quadros capturados tinham a tag 20. Dois ARPs com tag 4093 chegaram ao acesso e zero ao tronco. O ensaio anterior em namespaces Linux tem registro próprio. [Captura e contadores no WSL](lab/netconf/EVIDENCIAS.md) · [Aceite GNS3](docs/ACEITE-GNS3.md) |
+| **Parte 1 do PDF · switch Cisco** | O formulário original em `app.py` usa Netmiko/SSH e compara VLANs e hostname relidos do IOS. Um único switch L2 autorizado e a máquina APP bastam para o formulário. O roteiro acrescenta dois hosts para testar a VLAN 20. A prova no IOS aguarda imagem autorizada para o compute da banca. [Roteiro mínimo Cisco](docs/GNS3-DESAFIO.md) |
+| **Campus Cisco ampliado** | CORE-01, ACCESS-01, ACCESS-02 e R1, com gerência separada e teste da Loopback0. O Atlas mostra configuração, inventário, topologia e histórico privado por caixa. Sua demonstração com CLI sintética permite ensaiar a interface. Os resultados de IOS têm critérios próprios. [Montagem dos quatro nós](docs/GNS3.md) · [Recibo da demonstração sintética](docs/ENSAIO-CAMPUS.md) |
 
-## Acesso à entrega e à extensão
+O PDF admite switch Cisco real ou simulado na página 2 e cita GNS3 ou Packet Tracer na página 6. A demonstração Linux tem evidência de rede própria. O aceite Cisco exige a sessão SSH, a CLI e a persistência do NOS escolhido. [Checklist por requisito](docs/CHECKLIST-PDF.md) · [Matriz e evidências](docs/MATRIZ-ACEITE.md)
 
-| Objetivo | Entrada | Situação |
-|---|---|---|
-| Desafio Cisco e frontend original | `app.py` via SSH/Netmiko, localhost:5188; demonstração `python -m tests.demo_fixture` na porta 5190 | Frontend com fixture demonstrado; aceite operacional no IOS aguarda imagem Cisco L2 autorizada para o runtime. |
-| Reproduzir o desafio pela banca | [Matriz de aceite por página](docs/MATRIZ-ACEITE.md) e [guia GNS3](docs/GNS3.md) | Procedimento GNS3 documentado. Execução no GNS3 pendente. |
-| Console NETCONF com chassi virtual interativo | [Inicialização, operação e primeiro diagnóstico](docs/PAINEL-NETCONF.md), localhost:5192 | Dois endpoints Linux no WSL com tráfego de dados real; terceiro alvo com [NETCONF nativo Junos PTX](docs/NETCONF-JUNOS.md), candidate e commit confirmado pelo painel. [Resposta de cada RPC](docs/ENSAIO-HTTP.md). |
-| VPN FortiGate ↔ Palo Alto | [Plano exigido](docs/PLANO_VPN_IPSEC.md) e [evidência da integração livre](docs/EVIDENCIA-VPN.md) | Plano por fabricante no Git. Validação operacional adicional de IKEv2/ESP entre strongSwan e Libreswan, incluindo retirada e retorno da rota. |
+O plano obrigatório de VPN cobre FortiGate e Palo Alto. O ensaio funcional adicional usou strongSwan e Libreswan. [Plano VPN](docs/PLANO_VPN_IPSEC.md) · [Medições do ensaio IPsec](docs/EVIDENCIA-VPN.md) · [Roteiro de entrevista](docs/ENTREVISTA.md)
 
-O diretório `noc/` contém a extensão web. `lab/netconf/` contém os agentes Linux, o modelo YANG e a topologia isolada. `lab/vpn/` contém os dois serviços IPsec e o ensaio. O código, os testes e a documentação do desafio original também estão disponíveis no commit inicial de entrega `5feb36f`.
+## Desenho do desafio clássico
 
-![Formulário do Flask servido pelo WSL e aberto no navegador Windows](docs/formulario.jpg)
-
-## Desenho e decisões
+Exemplo histórico de endereçamento do ensaio WSL. Para o GNS3, use o plano de gerência definido na máquina APP do projeto.
 
 ```text
 Navegador Windows → localhost:5188 → Flask no JuniperLab (WSL 2)
@@ -30,60 +27,39 @@ Backups do app  → ~/.local/state/networking-mercado-livre/backups/
 
 O navegador usa o encaminhamento de localhost do WSL. Só o processo Python abre SSH. O destino, a chave de host e as credenciais ficam no servidor. O bootstrap prepara `SW-BOOT` e deixa para o formulário a criação das três VLANs. O hostname desejado `SWITCH-AUTOMATIZADO` usa letras e hífen. O exemplo `SWITCH_AUTOMATIZADO` da p. 2 contém sublinhado. A confirmação do nome na imagem escolhida virá da releitura do IOS. As VLANs padrão são `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. A comparação é exata e distingue caixa, `Ç` e `C`.
 
-O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. Adotamos o método WSL solicitado pelo candidato e encontrado no laboratório Juniper. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
+O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. O método da primeira entrega usou WSL. A demonstração principal atual usa o projeto Linux no GNS3. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
 
 ## Começar por um clone limpo
 
-**PowerShell do Windows.** Para usar a cópia entregue neste computador:
+Descompacte `Atlas-GNS3-portabilidade.zip` num diretório novo. No terminal da banca, dentro da pasta extraída, use Git para recuperar o histórico. Os comandos abaixo servem tanto para Bash quanto para PowerShell.
 
-```powershell
-Set-Location (Join-Path $env:USERPROFILE 'networking-mercado-livre-publicavel')
-git status --short --branch
-git log --oneline
-```
-
-Para restaurar em outra pasta, execute onde estiver o ZIP de entrega. Use destinos livres:
-
-```powershell
-Expand-Archive -LiteralPath .\Entrega-Networking-NETCONF.zip -DestinationPath .\pacote-ml
-git clone --branch main .\pacote-ml\networking-mercado-livre.bundle .\lab-restaurado
-Set-Location .\lab-restaurado
+```text
+git clone --branch main ./atlas-campus.bundle atlas-campus
+cd atlas-campus
+git rev-parse HEAD
 git fsck --full
+git status --short
 ```
 
-O clone deve conter os fontes e commits da branch `main`. Se o Git informar revisão desconhecida, confira `git bundle list-heads ..\pacote-ml\networking-mercado-livre.bundle`. Após a publicação, a banca também poderá clonar a URL pública.
+Compare o SHA com `REVISAO.txt` da entrega. O último comando deve terminar sem listar mudanças. Se o bundle estiver em outra pasta, passe seu caminho a `git clone`. Para a demonstração principal, siga a criação da mídia e a importação do projeto no [guia Linux](docs/GNS3-LINUX.md). A [variante para navegador](docs/GNS3-NAVEGADOR.md) abre o mesmo Flask em uma porta de loopback escolhida pela banca, inclusive via túnel SSH para um compute remoto. Para o formulário da Parte 1, siga o [guia de SSH e bootstrap do Cisco](docs/GNS3-DESAFIO.md).
 
-**PowerShell, na raiz do repositório.** Use o bloco de inventário e abra o Bash da mesma pasta:
-
-```powershell
-& .\lab\inventario.ps1
-wsl.exe -d JuniperLab --cd "$($PWD.Path)"
-```
-
-Espere Ubuntu 24.04.x na distro `JuniperLab` e acesso ao socket Docker local. Se a distribuição estiver ausente, confira `wsl --list --verbose`. Em outra estação, identifique a distribuição com o Docker do lab antes de adaptar o nome. [Inventário e dependências](docs/LAB.md).
-
-**Bash WSL, na raiz do clone.** Use Python 3.11 ou posterior. A venv da entrega já está no filesystem Linux do JuniperLab. O bloco também cria a venv em um ambiente novo. O zipapp oficial do pip atende a instalações com `venv` e sem `ensurepip`, como a desta distro.
+**Testes locais do formulário original, sem equipamento.** Em um Linux com Python 3.11 ou posterior, suporte a venv e pip, execute da raiz do clone:
 
 ```bash
-export LAB_VENV="$HOME/.local/share/networking-mercado-livre/venv"
-if [ ! -x "$LAB_VENV/bin/python" ]; then
-  (umask 077 && python3 -m venv --without-pip "$LAB_VENV") || exit 1
-fi
-if ! "$LAB_VENV/bin/python" -m pip --version >/dev/null 2>&1; then
-  curl -fsSL https://bootstrap.pypa.io/pip/pip.pyz -o "$LAB_VENV/pip.pyz" &&
-    "$LAB_VENV/bin/python" "$LAB_VENV/pip.pyz" install pip || exit 1
-fi
-source "$LAB_VENV/bin/activate"
-python -m pip install -r requirements.txt &&
-  python -m pip check &&
-  python -B -m unittest discover -s tests -v
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python -B -m unittest discover -s tests -v
 ```
 
-Espere `No broken requirements found` e `OK`. Para falhas de importação, confira `which python`, `python --version` e `python -m pip show Flask Netmiko`. Os testes dispensam SSH, credenciais e Docker. [Instalação do pip](https://pip.pypa.io/en/stable/installation/).
+Espere `No broken requirements found` e `OK`. Para diagnosticar importações, confira `which python`, `python --version` e `python -m pip show Flask Netmiko`. Se a árvore estiver em mídia somente leitura, forneça a `venv` um caminho gravável e use-o no comando `source`.
 
-**Ensaio de interface disponível sem a imagem Cisco.** Com a venv ativa, execute `python -m tests.demo_fixture` no Bash WSL. Abra `http://127.0.0.1:5190/` no navegador Windows. A faixa no topo identifica a CLI simulada. A instância mantém o estado em memória e usa arquivos temporários. Ctrl+C encerra. Em caso de conflito, identifique o listener com `ss -ltnp 'sport = :5190'`.
+Em uma console Linux local com essa venv ativa, `python -m tests.demo_fixture` inicia o formulário clássico com CLI simulada. O terminal informa a URL. `python -B -m campus.demo` inicia a simulação separada do Atlas. O campus operacional abre com `python -B -m campus.app` depois de preparar e matricular as caixas pelo console. Nas simulações, os dados de equipamentos são sintéticos. [Operação do campus e backups](docs/CAMPUS.md)
 
-## Montar e demonstrar com IOS
+## Montar o cenário clássico com IOS
+
+O passo a passo abaixo é o caminho alternativo em WSL/Containerlab. Para executar o mesmo formulário no compute GNS3 da banca, use o [roteiro de um switch](docs/GNS3-DESAFIO.md).
 
 1. **Bash WSL.** Disponibilize no daemon do JuniperLab a imagem IOL L2 com autorização para esse uso. O guia mostra importação com SHA-256, bootstrap e console. Para a etiqueta de exemplo:
 
@@ -103,7 +79,7 @@ Espere `No broken requirements found` e `OK`. Para falhas de importação, confi
    export SWITCH_KNOWN_HOSTS="$HOME/.local/state/ml-candidato/known_hosts"
    export SWITCH_PASSWORD="$(< "$HOME/.local/state/ml-candidato/password")"
    unset SWITCH_SECRET
-   source "$HOME/.local/share/networking-mercado-livre/venv/bin/activate"
+   source .venv/bin/activate
    python app.py
    ```
 
@@ -171,7 +147,7 @@ Para recuperar uma execução parcial, identifique o `_antes.json` pelo horário
 | p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | Save e suas falhas exercitados com fixture, backup temporário relido e [alerta demonstrado](docs/alerta-fixture.jpg). Aceite e backup do NOS pendentes |
 | p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Acrescentar CLI sanitizada quando houver mídia |
 | pp. 4–5 · parâmetros, APIs, VPN e diagnóstico | `docs/PLANO_VPN_IPSEC.md` | Plano FortiOS 7.6.5 / PAN-OS 11.2 entregue. Simulação em firewall e scripts de VPN são bônus |
-| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Método WSL verificado, imagem L2 pendente. Repositório local pronto para publicação posterior |
+| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. Para a Parte 1 falta rodar o formulário sobre IOS autorizado. Publicação posterior |
 
 ## Árvore do projeto
 
@@ -191,7 +167,13 @@ tests/
   test_switch.py · test_web.py
 docs/
   LAB.md · EVIDENCIAS.md · ENTREVISTA.md · PLANO_VPN_IPSEC.md
-  formulario.jpg · aplicacao-fixture.jpg · alerta-fixture.jpg
+  PAINEL-NETCONF.md · MATRIZ-ACEITE.md · GNS3.md
+campus/                      Atlas Cisco, Netmiko, área privada, demonstração e testes
+lab/campus/                  cenário, gerador, preflight, bootstrap e matrícula Cisco
+docs/CAMPUS.md               operação, recuperação e diagnóstico da Loopback0
+noc/                         painel da demonstração Linux, com perfis NETCONF e cópias de datastores
+lab/netconf/ · lab/junos/    switches Linux e PTX de prova
+lab/gns3/ · lab/vpn/         bootstrap para a banca e integração IPsec livre
 tools/auditar_publicacao.py   conferência de arquivos e histórico
 .gitattributes · .gitignore
 ```
@@ -200,12 +182,12 @@ tools/auditar_publicacao.py   conferência de arquivos e histórico
 
 **Bash WSL, versão final.** Rode `python3 tools/auditar_publicacao.py` e `git fsck --full`. Confira `git status --short` vazio. Revise os arquivos e as imagens em cada revisão adicionada depois desta entrega. O script procura tipos de arquivo e padrões sensíveis em cada commit alcançável. O ZIP transporta o bundle da branch entregue.
 
-**PowerShell, na raiz do repositório.** Quando decidir publicar, use a conta dona da futura URL. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. Na máquina inventariada, `gh` não apareceu no PATH do processo. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
+**PowerShell, na raiz do repositório.** Quando decidir publicar, use a conta dona da futura URL. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. A autenticação para publicação deve ser conferida separadamente. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
 
 ```powershell
 gh auth status --hostname github.com
 $owner = gh api user --jq .login
-if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Conecte e confirme a conta GitHub autorizada.' }
+if ($LASTEXITCODE -ne 0 -or $owner -cne 'oveeeriwnl') { throw 'Conecte a conta autorizada oveeeriwnl antes de prosseguir.' }
 $confirmado = Read-Host "Conta para publicação é $owner. Digite esse login para confirmar"
 if ($confirmado -cne $owner) { throw 'Conta divergente.' }
 if ((git branch --show-current) -ne 'main' -or (git status --porcelain)) { throw 'Confira a branch e a árvore de entrega.' }
@@ -233,3 +215,19 @@ if ($public.private -or $public.full_name -ne "$owner/$name" -or $branch.commit.
 ```
 
 Em caso de 404, confira proprietário e visibilidade. Em caso de 403, confira o limite anônimo de requisições. Entregue à banca a URL que passar nessas verificações.
+
+Em um Bash WSL com acesso ao GitHub, use um diretório temporário para conferir o transporte Git sem credenciais. O SHA esperado é o que acompanhou o ZIP auditado.
+
+```bash
+(
+  set -eu
+  tmp="$(mktemp -d)"
+  cd "$tmp"
+  anon_git() { env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 git -c credential.helper= "$@"; }
+  url=https://github.com/oveeeriwnl/networking-mercado-livre.git
+  anon_git ls-remote --heads "$url" refs/heads/main
+  anon_git clone --single-branch --no-tags --branch main "$url" leitura
+  git -C leitura rev-parse HEAD
+  test -s leitura/README.md
+)
+```

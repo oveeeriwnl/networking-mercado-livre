@@ -5,8 +5,14 @@ import re
 import subprocess
 import sys
 
-# Capturas do navegador visualmente revisadas. Uma nova imagem requer nova inspeção.
-CAPTURAS = {
+# Recursos gráficos revisados. Uma alteração exige nova inspeção.
+GRAFICOS = {
+    "campus/static/atlas-campus.svg": "736c112e55da3d5a3f807d37c51064dc4330dd22b789472fcfba0ea7ebdfcfaf",
+    "docs/campus-previa-fixture.png": "d26bac4b05b32618b8bb47e0074d571d6e7db3f3ff2c46648faee234901efc18",
+    "docs/campus-mapa.png": "8ab53fb6080d8531e792bc83a1be41c04ca047bdcdef5af3bca56194136c7d41",
+    "docs/portal-backup.png": "3200485269bfb58334f061fcbce29e242d6aa0501aed20e03b8c08a78543520f",
+    "docs/portal-comparacao.png": "1996f25403cc73b2bf5612ac98da38e2f6fffab6aea5d8e86b8ad131525deed2",
+    "docs/portal-inventario.png": "3c93323bb75c614b7e94890f1cb3f528592402c96e0cea97a84e0901d7a13cb9",
     "docs/noc-vlan20.jpg": "479010f929fa20f75f2c20286015c7b00a5eaaa24c90d478f77344358696f0ec",
     "docs/formulario.jpg": "0b12241006fca5a1917a207e5c3cf77a9724dbead242fcea7cd7b27af380e645",
     "docs/aplicacao-fixture.jpg": "ee87bb6836a69c8b4a232e861e667ceda28bc4487af5b7d7c7620e78e047ccfe",
@@ -15,7 +21,9 @@ CAPTURAS = {
 FONTES = {".py", ".ps1", ".html", ".css", ".md", ".yml", ".js", ".yang"}
 ESPECIAIS = {".gitignore", ".gitattributes", "requirements.txt", "lab/bootstrap.cfg.in", "lab/gns3/bootstrap.cfg.in",
              "noc/requirements.txt", "lab/vpn/Dockerfile", "lab/vpn/libreswan.conf", "lab/vpn/swanctl.conf",
-             "lab/vpn/evidencia.txt", "lab/junos/evidencia.txt"}
+             "lab/vpn/evidencia.txt", "lab/junos/evidencia.txt", "lab/campus/scenario.json",
+             "lab/gns3/linux/Atlas-Linux.gns3", "lab/gns3/linux/init-guest.sh", "lab/gns3/linux/navegador.sh",
+             "lab/gns3/linux/prova-navegador.json"}
 INDICIOS = {
     "PSK literal em configuração IPsec": r"""(?mi)^\s*(?:secret\s*=|[^#\n]*?:\s*PSK)\s*["']?[a-zA-Z0-9+/=_-]{8,}["']?\s*$""",
     "caminho de perfil pessoal": r"""(?i)(?:[a-z]:[\\/]+users|/mnt/[a-z]/users)[\\/]+[a-z0-9_.-]+[\\/]""",
@@ -40,6 +48,11 @@ def revisar():
     vistos, arquivos = set(), set()
     falhas = set()
     for commit in commits:
+        # Mensagens de commit também viajam no bundle.
+        mensagem = git("log", "-1", "--format=%B", commit).decode("utf-8")
+        for regra, padrao in PADROES.items():
+            if padrao.search(mensagem):
+                falhas.add((commit[:12], regra + " na mensagem de commit"))
         for entrada in git("ls-tree", "-r", "-z", commit).split(b"\0"):
             if not entrada:
                 continue
@@ -54,9 +67,9 @@ def revisar():
                 falhas.add((nome, "tipo de entrada inesperado"))
                 continue
             data = git("cat-file", "blob", oid)
-            if nome in CAPTURAS:
-                if hashlib.sha256(data).hexdigest() != CAPTURAS[nome]:
-                    falhas.add((nome, "captura requer revisão visual"))
+            if nome in GRAFICOS:
+                if hashlib.sha256(data).hexdigest() != GRAFICOS[nome]:
+                    falhas.add((nome, "recurso gráfico requer revisão visual"))
                 continue
             path = PurePosixPath(nome)
             if nome not in ESPECIAIS and (path.suffix not in FONTES or any(

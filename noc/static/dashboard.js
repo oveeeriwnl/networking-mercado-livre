@@ -1,3 +1,4 @@
+import {mountPortal} from "./portal.js";
 import {Chassis} from "./chassis.js";
 
 const el=id=>document.getElementById(id);
@@ -38,6 +39,7 @@ function controls() {
   el("apply").disabled=state.busy||!state.ticket;
   for(const b of el("targets").querySelectorAll("button")) b.disabled=state.busy;
   for(const n of el("operation").querySelectorAll("input,select")) n.disabled=state.busy;
+  portal.validationControls();
 }
 function invalidate() {state.ticket=null;el("review").hidden=true;controls();}
 function resetReport() {
@@ -97,11 +99,11 @@ async function loadTarget(t) {
   if(state.busy) return;
   const epoch=++state.epoch;
   const previousId=state.target?.id;
-  state.target=t;state.data=null;
+  state.target=t;state.data=null;portal.reset();
   if(previousId!==t.id){state.port=null;state.filter="";}
   invalidate();resetReport();renderInventory();
   el("workspace").hidden=true;
-  el("device-name").textContent=t.name;el("device-id").textContent="Gerência · "+t.ip;
+  el("device-name").textContent=t.name;el("device-id").textContent=t.ip;
   notice("Consultando o equipamento por NETCONF…");
   try {
     const data=await request(targetURL());
@@ -117,9 +119,18 @@ function fact(caption,value,mismatch=false) {
 function renderData(){
   const d=state.data,t=state.target;
   state.ports=portList(d);
+  el("device-name").textContent=d.config?.hostname||t.name;
+  el("device-id").textContent=t.name+" / "+t.ip;
+  el("read-at").textContent="Leitura "+new Date().toLocaleTimeString("pt-BR");
+  el("metric-total").textContent=String(state.ports.length);
+  el("metric-up").textContent=String(state.ports.filter(p=>p.status==="up").length);
+  el("metric-vlans").textContent=String(Object.keys(d.config?.vlans||{}).length);
+  document.querySelectorAll(".panel-context").forEach(n=>{n.textContent=t.name+" · "+t.ip;});
   const actual=d.state?.serial_observed??d.state?.serial;
   const profile=String(d.profile||"");
   const isJunos=profile.toLowerCase().includes("junos");
+  el("model-label").textContent=isJunos?"Junos PTX · interfaces virtuais":"Switch Linux · interfaces virtuais";
+  if(isJunos)el("metric-vlans").textContent="—";
   const allowed=Array.isArray(d.allowed_operations)?d.allowed_operations:isJunos?["hostname"]:operationOptions.map(o=>o[0]);
   const kinds=el("kind"),previousKind=kinds.value;
   kinds.replaceChildren(...operationOptions.filter(([key])=>allowed.includes(key)).map(([key,label])=>option(key,label)));
@@ -149,6 +160,7 @@ function renderData(){
   el("capabilities").replaceChildren(...(d.capabilities||[]).map(c=>dom("li",show(c))));
   renderPorts();
   operationFields();
+  portal.update(d);
   controls();
 }
 function renderPorts(){
@@ -260,6 +272,7 @@ function taskError(error){
 }
 el("operation").onsubmit=async e=>{
   e.preventDefault();if(state.busy||!state.data)return;
+  if(portal.comparing()){await portal.compare();return;}
   let op;try{op=operation();}catch(error){notice(error.message,true);return;}
   const epoch=state.epoch;
   invalidate();resetReport();state.busy=true;controls();notice("Calculando a diferença…");
@@ -310,4 +323,10 @@ el("register-form").onsubmit=async e=>{
   }catch(error){el("register-error").textContent=error.message;el("register-error").hidden=false;notice(error.message,true);}
   finally{el("register-submit").disabled=!state.endpoints.length;}
 };
+const portal=mountPortal({
+  request, url:targetURL, operation, invalidate,
+  available:()=>Boolean(state.data)&&!state.busy,
+  locked:()=>state.busy,
+  lock:value=>{state.busy=value;controls();},
+});
 readInventory().catch(error=>{el("inventory-empty").textContent="Inventário indisponível.";notice(error.message,true);});

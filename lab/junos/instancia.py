@@ -116,8 +116,13 @@ def relay_id():
     path = Path(f"/proc/{int(meta['pid'])}")
     if not path.is_dir():
         return None
-    cmd = (path / "cmdline").read_bytes().split(b"\0")
-    if os.fsencode(HERE / "proxy.py") not in cmd or (path / "stat").read_text().split()[21] != meta["birth"]:
+    try:
+        cmd = (path / "cmdline").read_bytes().split(b"\0")
+        birth = (path / "stat").read_text().split()[21]
+    except FileNotFoundError:
+        return None
+    script = meta.get("script", str(HERE / "proxy.py"))
+    if os.fsencode(script) not in cmd or birth != meta["birth"]:
         return None
     return meta
 
@@ -138,6 +143,9 @@ def install_relay(pid):
         raise ValueError("Inicie a topologia Linux com a gerência privada mlnc-m.")
     meta = relay_id()
     if meta and meta["netns"] == os.stat(f"/proc/{pid}/ns/net").st_ino:
+        if "script" not in meta:
+            meta["script"] = str(HERE / "proxy.py")
+            private(PRIVATE / "relay.json", json.dumps(meta))
         return
     stop_relay()
     with (PRIVATE / "relay.log").open("ab") as log:
@@ -146,7 +154,7 @@ def install_relay(pid):
     time.sleep(0.3)
     if proc.poll() is not None:
         raise ValueError("Relay indisponível. Veja o arquivo privado junos/relay.log.")
-    private(PRIVATE / "relay.json", json.dumps({"pid": proc.pid,
+    private(PRIVATE / "relay.json", json.dumps({"pid": proc.pid, "script": str(HERE / "proxy.py"),
             "birth":Path(f"/proc/{proc.pid}/stat").read_text().split()[21], "netns": os.stat(f"/proc/{pid}/ns/net").st_ino}))
 
 
