@@ -7,13 +7,20 @@ import sys
 
 # Capturas do navegador visualmente revisadas. Uma nova imagem requer nova inspeção.
 CAPTURAS = {
+    "docs/noc-vlan20.jpg": "479010f929fa20f75f2c20286015c7b00a5eaaa24c90d478f77344358696f0ec",
     "docs/formulario.jpg": "0b12241006fca5a1917a207e5c3cf77a9724dbead242fcea7cd7b27af380e645",
     "docs/aplicacao-fixture.jpg": "ee87bb6836a69c8b4a232e861e667ceda28bc4487af5b7d7c7620e78e047ccfe",
     "docs/alerta-fixture.jpg": "608c12c372ed47c3e9ebd13d4b93a45eab1788973fcd174a858398db3be85bc5",
 }
-FONTES = {".py", ".ps1", ".html", ".css", ".md", ".yml"}
-ESPECIAIS = {".gitignore", ".gitattributes", "requirements.txt", "lab/bootstrap.cfg.in"}
+FONTES = {".py", ".ps1", ".html", ".css", ".md", ".yml", ".js", ".yang"}
+ESPECIAIS = {".gitignore", ".gitattributes", "requirements.txt", "lab/bootstrap.cfg.in", "lab/gns3/bootstrap.cfg.in",
+             "noc/requirements.txt", "lab/vpn/Dockerfile", "lab/vpn/libreswan.conf", "lab/vpn/swanctl.conf",
+             "lab/vpn/evidencia.txt", "lab/junos/evidencia.txt"}
 INDICIOS = {
+    "PSK literal em configuração IPsec": r"""(?mi)^\s*(?:secret\s*=|[^#\n]*?:\s*PSK)\s*["']?[a-zA-Z0-9+/=_-]{8,}["']?\s*$""",
+    "caminho de perfil pessoal": r"""(?i)(?:[a-z]:[\\/]+users|/mnt/[a-z]/users)[\\/]+[a-z0-9_.-]+[\\/]""",
+    "endereço de túnel temporário": r"(?i)https?://[a-z0-9-]+\.trycloudflare\.com",
+
     "chave privada": r"-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----",
     "token estruturado": r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16})\b",
     "material de autenticação IOS": r"(?mi)^\s*(?:enable secret|username \S+ [^\n]*?secret)\s+(?!@@ML_PASSWORD@@)(?:[05789]\s+)?[^\s@]{6,}\s*$",

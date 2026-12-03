@@ -1,5 +1,8 @@
 # Plano de automação — VPN IPsec FortiGate ↔ Palo Alto
 
+
+O ensaio adicional em WSL2 ligou strongSwan a Libreswan com os endereços e seletores deste plano. Verificou o tráfego nos dois sentidos, a renovação da Child SA e a falha causada pela falta da rota de retorno. A execução com os appliances FortiGate e PAN-OS continua pendente. [Resultados, limites e reprodução](EVIDENCIA-VPN.md).
+
 Parte 2 do desafio, pp. 4–5. Referências de configuração e CLI: **FortiOS 7.6.5** e **PAN-OS 11.2**, em firewalls independentes. A topologia, as configurações e os resultados abaixo são planejados. A execução depende de dois firewalls com acesso de gerenciamento e dois hosts de teste. A versão efetiva e o modelo de cada firewall devem constar nas evidências coletadas no laboratório.
 
 ## Topologia e endereçamento

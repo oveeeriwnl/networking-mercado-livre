@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="noc-token" content="{{ csrf_token }}">
+  <title>Console de rede · Laboratório Networking</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script type="module" src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> Console de rede</div>
+    <span class="lab-name">Laboratório Networking</span>
+    <button id="register-open" type="button" class="top-action">Cadastrar equipamento</button>
+  </header>
+  <div class="shell">
+    <aside class="inventory">
+      <h2>Inventário <span id="inventory-count"></span></h2>
+      <div id="targets" aria-label="Equipamentos cadastrados"></div>
+      <p id="inventory-empty" class="muted">Carregando inventário…</p>
+    </aside>
+    <main>
+      <section class="heading">
+        <div><p class="kicker">Equipamento selecionado</p><h1 id="device-name">Selecione um equipamento</h1><p class="identity" id="device-id"></p></div>
+        <button id="refresh" type="button" disabled>Atualizar leitura</button>
+      </section>
+      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+      <div id="workspace" hidden>
+        <div class="identity-line" id="facts"></div>
+        <section class="rack">
+          <div class="rack-heading"><div><p class="kicker">Interfaces do modelo</p><h2>Vista do chassi</h2></div>
+            <div class="rack-controls"><button id="view-toggle" type="button" aria-pressed="false">Vista 2D</button><button id="view-reset" type="button">Repor vista</button></div>
+          </div>
+          <div class="rack-stage">
+            <canvas id="chassis" aria-label="Modelo 3D das interfaces virtuais. Arraste para girar e use a roda para aproximar. As mesmas portas estão disponíveis por teclado no seletor de interface."></canvas>
+            <div id="flat-ports" class="flat-ports" hidden></div>
+            <div class="page-ports" id="pages" hidden><button type="button" id="prev-ports" aria-label="Portas anteriores">‹</button><span id="page-label"></span><button type="button" id="next-ports" aria-label="Próximas portas">›</button></div><div class="zoom"><button id="zoom-out" aria-label="Reduzir modelo" type="button">−</button><button id="zoom-in" aria-label="Ampliar modelo" type="button">+</button></div>
+          </div>
+          <div class="rack-foot"><span>Esquema virtual · disposição ilustrativa</span><div class="legend" id="legend"></div></div>
+        </section>
+        <div class="work-grid">
+          <section class="panel ports-panel">
+            <div class="panel-heading"><h2>Interfaces</h2><label class="inline-label">Filtrar VLAN <select id="vlan-filter"><option value="">Todas</option></select></label></div>
+            <div class="table-scroll"><table><thead><tr><th>Interface</th><th>Estado</th><th>Modo</th><th>VLANs locais</th></tr></thead><tbody id="ports-body"></tbody></table></div>
+            <p class="empty" id="ports-empty" hidden>Nenhuma interface corresponde ao filtro.</p>
+          </section>
+          <section class="panel inspection">
+            <div class="panel-heading"><h2>Inspeção de porta</h2></div>
+            <label for="port-select">Interface selecionada</label><select id="port-select"></select>
+            <dl id="port-fields"></dl>
+          </section>
+        </div>
+        <details class="panel" id="vlan-section"><summary>VLANs configuradas <span id="vlan-count"></span></summary>
+          <div class="table-scroll"><table><thead><tr><th>ID</th><th>Nome lido</th><th>Interfaces locais</th></tr></thead><tbody id="vlans-body"></tbody></table></div>
+        </details>
+        <section class="panel config">
+          <div class="panel-heading"><div><p class="kicker">NETCONF</p><h2>Preparar alteração</h2></div><span class="target-id" id="op-target"></span></div>
+          <form id="operation">
+            <div class="fields"><label>Operação<select id="kind" required>
+              <option value="hostname">Alterar hostname</option><option value="vlan">Criar ou renomear VLAN</option>
+              <option value="description">Descrição de interface</option><option value="admin">Estado administrativo</option>
+              <option value="access">Configurar acesso</option><option value="trunk">Configurar trunk</option>
+            </select></label><div id="op-fields" class="op-fields"></div></div>
+            <button id="preview" class="primary" type="submit">Visualizar diferença</button>
+          </form>
+          <section id="review" class="review" hidden aria-labelledby="review-title"><h3 id="review-title">Prévia</h3>
+            <div id="diff"></div><button id="apply" type="button" class="commit">Aplicar alteração</button></section>
+          <section id="outcome" class="review" hidden aria-labelledby="outcome-title"><h3 id="outcome-title">Resultado da aplicação</h3><p id="outcome-text"></p><div id="checks"></div></section>
+        </section>
+        <details class="panel" id="protocol-info"><summary>RPCs e capacidades</summary><p id="rpc-note"></p><ol id="rpcs"></ol>
+          <h3>Capacidades anunciadas</h3><ul id="capabilities"></ul></details>
+      </div>
+    </main>
+  </div>
+  <dialog id="registration" aria-labelledby="register-title">
+    <div class="dialog-head"><h2 id="register-title">Cadastrar equipamento</h2><button type="button" id="register-close" aria-label="Fechar">×</button></div>
+    <form id="register-form">
+      <label>Nome no inventário<input name="name" required maxlength="48" autocomplete="off"></label>
+      <label>IP de gerência<select name="ip" id="endpoints" required></select></label>
+      <label>Serial declarado (opcional)<input name="serial" maxlength="72" autocomplete="off" spellcheck="false"></label>
+      <p class="muted" id="register-help"></p><p id="register-error" role="alert" hidden></p>
+      <button class="primary" type="submit" id="register-submit">Salvar no inventário</button>
+    </form>
+  </dialog>
+</body>
+</html>

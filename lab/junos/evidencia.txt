@@ -1,0 +1,17 @@
+Data da coleta: 2026-12-03 UTC
+Origem: cliente ncclient no WSL JuniperLab via 198.18.68.1:1830 até TCP/830 do PTX virtual.
+Escopo: instância própria cJunosEvolved. Serial mascarado no material público.
+Ação: lab/junos/prova.py transacao
+Código de saída: 0
+
+{"model": "ptx10001-36mr", "version": "25.2R1.8-EVO", "hostname": "ML-JUNOS-PROVA", "serial": "JN…AJD"}
+candidate ML-JUNOS-CANDIDATO
+running antes do commit ML-JUNOS-PROVA
+running após commit confirmed 180 s ML-JUNOS-CANDIDATO
+candidate após rollback 1 ML-JUNOS-PROVA
+running final ML-JUNOS-PROVA
+candidate final ML-JUNOS-PROVA
+
+Ação posterior: lab/junos/prova.py identidade em outra sessão SSH autenticada
+Código de saída: 0
+{"model": "ptx10001-36mr", "version": "25.2R1.8-EVO", "hostname": "ML-JUNOS-PROVA", "serial": "JN…AJD"}

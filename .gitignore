@@ -26,3 +26,17 @@ private/
 clab-*/
 .runtime/
 known_hosts*
+
+# Estado privado da extensão NETCONF e do ensaio IPsec
+*.sqlite*
+*.db
+*.pcapng
+*.p12
+*.pfx
+*.psk
+targets.json
+client_rsa
+host_ecdsa
+
+!lab/vpn/libreswan.conf
+!lab/vpn/swanctl.conf

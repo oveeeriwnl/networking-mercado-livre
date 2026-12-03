@@ -1,0 +1,65 @@
+module ml-linux-switch {
+  yang-version 1.1;
+  namespace "urn:ml:linux-switch";
+  prefix ml;
+  organization "Laboratório de Candidatos Networking";
+  description "Modelo local para duas bridges Linux com filtro de VLAN.";
+  revision 2026-12-03 {
+    description "Configuração de hostname, VLANs, interfaces e contadores.";
+  }
+
+  typedef vlan-id {
+    type uint16 { range "1..4094"; }
+  }
+  container switch {
+    leaf hostname { type string { length "1..63"; } mandatory true; }
+    container vlans {
+      list vlan {
+        key id;
+        unique name;
+        max-elements 256;
+        leaf id { type vlan-id; }
+        leaf name { type string { length "1..64"; } mandatory true; }
+      }
+    }
+    container interfaces {
+      list interface {
+        key name;
+        leaf name { type enumeration { enum swp1; enum swp2; } }
+        leaf description { type string { length "0..128"; } default ""; }
+        leaf enabled { type boolean; default true; }
+        leaf mode { type enumeration { enum access; enum trunk; } mandatory true; }
+        leaf access-vlan {
+          when "../mode = 'access'";
+          type leafref { path "/ml:switch/ml:vlans/ml:vlan/ml:id"; }
+          mandatory true;
+        }
+        leaf-list trunk-vlan {
+          when "../mode = 'trunk'";
+          type leafref { path "/ml:switch/ml:vlans/ml:vlan/ml:id"; }
+          min-elements 1;
+        }
+      }
+    }
+  }
+  container state {
+    config false;
+    leaf serial {
+      type string;
+      description "Identificador lógico de instância atribuído pelo bootstrap.";
+    }
+    container interfaces {
+      list interface {
+        key name;
+        leaf name { type string; }
+        leaf oper-status { type enumeration { enum up; enum down; enum dormant; enum unknown; } }
+        leaf ifindex { type uint32; }
+        leaf peer-ifindex { type uint32; }
+        leaf netns { type string; }
+        leaf peer-netns { type string; }
+        leaf rx-packets { type uint64; }
+        leaf tx-packets { type uint64; }
+      }
+    }
+  }
+}

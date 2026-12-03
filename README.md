@@ -4,6 +4,17 @@ Aplicação Flask para configurar hostname e VLANs em um switch Cisco L2 por SSH
 
 **Estado da entrega.** O Flask rodou no WSL 2 do Windows de teste. O navegador abriu o formulário e o ciclo de aplicação, reaplicação e divergência foi demonstrado com CLI simulada. O WSL `JuniperLab` tinha Docker e Containerlab, mas o preflight encontrou a imagem Cisco L2 ausente e encerrou antes do deploy. Aceitação pelo IOS, persistência nele e releitura real de `Ç` aguardam mídia autorizada. [Inventário e montagem](docs/LAB.md) · [Testes e capturas](docs/EVIDENCIAS.md) · [Plano VPN](docs/PLANO_VPN_IPSEC.md) · [Roteiro de entrevista](docs/ENTREVISTA.md).
 
+## Acesso à entrega e à extensão
+
+| Objetivo | Entrada | Situação |
+|---|---|---|
+| Desafio Cisco e frontend original | `app.py` via SSH/Netmiko, localhost:5188; demonstração `python -m tests.demo_fixture` na porta 5190 | Frontend com fixture demonstrado; aceite operacional no IOS aguarda imagem Cisco L2 autorizada para o runtime. |
+| Reproduzir o desafio pela banca | [Matriz de aceite por página](docs/MATRIZ-ACEITE.md) e [guia GNS3](docs/GNS3.md) | Procedimento GNS3 documentado. Execução no GNS3 pendente. |
+| Console NETCONF com chassi virtual interativo | [Inicialização, operação e primeiro diagnóstico](docs/PAINEL-NETCONF.md), localhost:5192 | Dois endpoints Linux no WSL com tráfego de dados real; terceiro alvo com [NETCONF nativo Junos PTX](docs/NETCONF-JUNOS.md), candidate e commit confirmado pelo painel. [Resposta de cada RPC](docs/ENSAIO-HTTP.md). |
+| VPN FortiGate ↔ Palo Alto | [Plano exigido](docs/PLANO_VPN_IPSEC.md) e [evidência da integração livre](docs/EVIDENCIA-VPN.md) | Plano por fabricante no Git. Validação operacional adicional de IKEv2/ESP entre strongSwan e Libreswan, incluindo retirada e retorno da rota. |
+
+O diretório `noc/` contém a extensão web. `lab/netconf/` contém os agentes Linux, o modelo YANG e a topologia isolada. `lab/vpn/` contém os dois serviços IPsec e o ensaio. O código, os testes e a documentação do desafio original também estão disponíveis no commit inicial de entrega `5feb36f`.
+
 ![Formulário do Flask servido pelo WSL e aberto no navegador Windows](docs/formulario.jpg)
 
 ## Desenho e decisões
@@ -26,7 +37,7 @@ O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer 
 **PowerShell do Windows.** Para usar a cópia entregue neste computador:
 
 ```powershell
-Set-Location (Join-Path $env:USERPROFILE 'networking-mercado-livre')
+Set-Location (Join-Path $env:USERPROFILE 'networking-mercado-livre-publicavel')
 git status --short --branch
 git log --oneline
 ```
@@ -34,7 +45,7 @@ git log --oneline
 Para restaurar em outra pasta, execute onde estiver o ZIP de entrega. Use destinos livres:
 
 ```powershell
-Expand-Archive -LiteralPath .\networking-mercado-livre-entrega.zip -DestinationPath .\pacote-ml
+Expand-Archive -LiteralPath .\Entrega-Networking-NETCONF.zip -DestinationPath .\pacote-ml
 git clone --branch main .\pacote-ml\networking-mercado-livre.bundle .\lab-restaurado
 Set-Location .\lab-restaurado
 git fsck --full
@@ -192,15 +203,20 @@ tools/auditar_publicacao.py   conferência de arquivos e histórico
 **PowerShell, na raiz do repositório.** Quando decidir publicar, use a conta dona da futura URL. O exemplo usa um remoto separado chamado `github`, inclusive para clones feitos do bundle. Confirme a conta e a disponibilidade do nome. Na máquina inventariada, `gh` não apareceu no PATH do processo. [GitHub CLI](https://cli.github.com/) · [gh repo create](https://cli.github.com/manual/gh_repo_create).
 
 ```powershell
-gh auth login --hostname github.com --web --git-protocol https
 gh auth status --hostname github.com
-gh auth setup-git
 $owner = gh api user --jq .login
-if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Confira a autenticação do GitHub CLI.' }
+if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Conecte e confirme a conta GitHub autorizada.' }
+$confirmado = Read-Host "Conta para publicação é $owner. Digite esse login para confirmar"
+if ($confirmado -cne $owner) { throw 'Conta divergente.' }
+if ((git branch --show-current) -ne 'main' -or (git status --porcelain)) { throw 'Confira a branch e a árvore de entrega.' }
 $name = 'networking-mercado-livre'
-gh repo create "$owner/$name" --public --source . --remote github --push
-if ($LASTEXITCODE -ne 0) { throw 'Confira nome, proprietário e remotos antes de tentar de novo.' }
+gh repo create "$owner/$name" --public
+if ($LASTEXITCODE -ne 0) { throw 'Confira a conta e a disponibilidade do nome antes de prosseguir.' }
 $url = "https://github.com/$owner/$name"
+git remote add github "$url.git"
+if ($LASTEXITCODE -ne 0) { throw 'Confira os remotos locais.' }
+git -c push.followTags=false push github refs/heads/main:refs/heads/main
+if ($LASTEXITCODE -ne 0) { throw 'Confira o remoto, autenticação e revisão antes de tentar novamente.' }
 $url
 ```
 
