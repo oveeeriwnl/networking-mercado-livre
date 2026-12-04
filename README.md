@@ -2,7 +2,7 @@
 
 **Responsável:** Vinicius Almeida ([oveeeriwnl](https://github.com/oveeeriwnl)).
 
-**Nesta entrega:** [Challenge 1 · Automação Cisco](#challenge-1--desafio-1) · [Challenge 2 · VPN IPsec FortiGate ↔ Palo Alto](#challenge-2--desafio-2).
+**Nesta entrega:** [Challenge 1 · Automação Cisco](#challenge-1--desafio-1) · [Challenge 2 · VPN IPsec FortiGate ↔ Palo Alto](#challenge-2--desafio-2) · [Apresentação para a banca (10 min)](docs/ENTREVISTA.md).
 
 ## Challenge 1 — Desafio 1
 
@@ -40,7 +40,7 @@ Para repetir a Parte 1 no IOS, comece com **um IOL L2 autorizado e uma APP no CM
 | Qualidade do README | [Instalação](#começar-por-um-clone-limpo) · [Passos Cisco e falhas](docs/GUIA-BANCA-CML.md) |
 
 
-No Windows, ative o **perfil de bancada local** uma vez para abrir `http://127.0.0.1:5241/#bancada` diretamente no navegador desta conta. O Atlas usa a identidade do processo Windows para abrir a sessão, inclusive no Chrome anônimo. A chave de automação e a chave de host conferida ficam no backend. O perfil por convite continua disponível para instalações que o utilizam. [Bancada local Windows](docs/BANCA-WINDOWS.md) · [Entrada por convite](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
+No Windows, ative o **perfil de bancada local** uma vez para abrir `http://127.0.0.1:5241/#bancada` diretamente no navegador desta conta. O Atlas usa a identidade do processo Windows para abrir a sessão, inclusive no Chrome anônimo. A chave de automação e a chave de host conferida ficam no backend. O perfil por convite continua disponível para instalações que o utilizam. [Bancada local Windows](docs/BANCA-WINDOWS.md) · [Entrada por convite](docs/SESSAO-BANCA.md) · [Roteiro da bancada Linux](docs/BANCA.md)
 
 Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. No perfil sem matrícula, os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A execução do cenário Cisco completo requer mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)
 
@@ -52,7 +52,7 @@ Use **+ Novo site** para criar um site vazio e **Editar** na ficha para atualiza
 
 | Trilha | O que a banca pode verificar |
 |---|---|
-| **Ensaio operacional — Atlas Campus com Linux** | Coleta, prévia, aplicação e releitura pelo modelo `ml-linux-switch` via NETCONF/SSH. O console do S1 permite conferir o que chegou ao kernel. Em **Backups**, crie a cópia e clique em **Baixar backup** junto ao recibo. Cada linha do histórico baixa o arquivo daquela execução. [Operação e evidência](docs/BANCA.md) |
+| **Ensaio operacional — Atlas Campus com Linux** | Coleta, prévia, aplicação e releitura pelo modelo `ml-linux-switch` via NETCONF/SSH. O console do S1 permite conferir o que chegou ao kernel. Em **Backups**, crie a cópia e clique em **Baixar backup** junto ao recibo. Cada linha do histórico baixa o arquivo daquela execução. [Operação e evidência](docs/BANCA.md) · [Montagem NETCONF no WSL](lab/netconf/README.md) |
 | **Ensaio anterior — painel NOC com Linux** | O cliente HTTP na VM APP exercitou a prévia e a aplicação pelo Flask `noc.app` em S1/S2 no GNS3 Server 2.2.61. Uma verificação independente releu as quatro cópias após a interrupção do primeiro coletor. A e B responderam 2/2 em cada sentido. O tronco transportou 32 quadros com tag 20. Dois ARPs com tag 4093 chegaram ao acesso e zero ao tronco. [Aceite GNS3](docs/ACEITE-GNS3.md) · [Ensaio em namespaces](lab/netconf/EVIDENCIAS.md) |
 | **Parte 1 do PDF · switch Cisco** | O formulário original em `app.py` usa Netmiko/SSH e compara VLANs e hostname relidos do IOS. Um único switch L2 autorizado e a máquina APP bastam para o formulário. O roteiro acrescenta dois hosts para testar a VLAN 20. O formulário já operou em IOL L2 no CML. A variante GNS3 com IOS e a grafia exata da VLAN 50 seguem pendentes. [Ensaio real no CML](docs/EVIDENCIA-CML.md) [Roteiro mínimo Cisco](docs/GNS3-DESAFIO.md) |
 | **Campus Cisco ampliado** | CORE-01, ACCESS-01, ACCESS-02 e R1, com gerência separada e teste da Loopback0. O Atlas mostra configuração, inventário, topologia e histórico privado por caixa. Sua demonstração com CLI sintética permite ensaiar a interface. Os resultados de IOS têm critérios próprios. [Site Demo Cisco e critérios de aceite](docs/SITE-DEMO-CISCO.md) · [Montagem GNS3](docs/GNS3.md) · [Demonstração sintética](docs/ENSAIO-CAMPUS.md) |
