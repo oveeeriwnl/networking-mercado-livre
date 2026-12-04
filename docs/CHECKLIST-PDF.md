@@ -1,6 +1,6 @@
 # Checklist de aceite do desafio Networking Mercado Livre
 
-**Todos os obrigatórios foram cumpridos? Não.** Dos 37, há 35 comprovados, 0 simulados e 2 pendentes. O formulário clássico rodou em IOS no CML. Faltam a grafia literal confirmada para a VLAN 50 e a captura independente da CLI com as três VLANs. GNS3 ou Packet Tracer seguem como critério separado. [Ensaio Cisco CML](EVIDENCIA-CML.md)
+**Parte 1: 28/28 na avaliação funcional; 26/28 no checklist estrito.** A automação rodou em Cisco IOS no CML. Na leitura estrita, permanecem a grafia literal da VLAN 50 e o formato da evidência final da CLI. GNS3 ou Packet Tracer são um critério de ambiente separado. [Ensaio clássico](EVIDENCIA-CML.md) · [Evidências no Atlas](EVIDENCIA-ATLAS-CML.md).
 
 A banca pode operar S1 e S2 no Galpão de laboratório. Em S1, o Atlas configurou três VLANs por NETCONF/SSH e o console do convidado confirmou os nomes, inclusive a cedilha. O hostname observado foi `ML-S1` antes e depois. O teste confirmou backup e persistência após reiniciar o **Atlas**. A evidência de GNS3 identifica os convidados como Linux. [Como abrir a bancada](BANCA.md) · [Registro desta execução](ENSAIO-GALPAO.md)
 
@@ -8,12 +8,12 @@ Para reproduzir desde o clone, use o [guia Windows/WSL e Cisco DevNet CML](GUIA-
 
 ## Resultado da Parte 1
 
-**26 dos 28 itens obrigatórios mapeados para a Parte 1 têm evidência.** A contagem inclui a entrega pública (6.01), mas exclui VPN, bônus e critérios de avaliação. Não é nota nem aceite da banca.
+**Score funcional: 28/28 (100%).** Conta a aplicação da VLAN 50 com a grafia ASCII observada no IOL e aceita para a demonstração, e a comprovação por coletas correlacionadas no console do mesmo ACCESS-01. **Checklist estrito: 26/28 (92,9%).** Nessa leitura, a grafia literal e a apresentação da captura final continuam abertas. As contagens incluem a entrega pública (6.01) e excluem VPN, bônus e o critério de ambiente da p. 6. São avaliações internas, não uma nota da banca.
 
 | Ponto | Situação e próxima prova |
 | --- | --- |
 | **2.08 · VLAN 50** | Aplicação comprovada no Cisco com `VLAN_SEGURANCA`, grafia aceita para a demonstração. O PDF usa `VLAN_SEGURANÇA`; a imagem testada não preservou o Ç. A diferença não bloqueia a demo. Para marcar conformidade literal, comparar com `show vlan id 50` em uma imagem que preserve o nome. |
-| **3.15 · Captura CLI na mesma caixa** | Registrar após a aplicação `show running-config \| include ^hostname`, `show vlan brief` e, se necessário, `show vlan id 50`. A galeria mostra as três VLANs na consulta do ACCESS-02 e a mudança de hostname no ACCESS-01. Não substitui a captura combinada da mesma caixa no ensaio clássico. |
+| **3.15 · Formato da evidência final** | A [coleta do console](evidencias/cml/logs/access-01-depois-vlans.console.txt) mostra as três VLANs do ACCESS-01 após a aplicação. Uma [coleta posterior no mesmo switch](evidencias/cml/logs/access-01-console-pos-aplicacao.txt) confirma o hostname novo na running e na startup, além da VLAN 20. A função está comprovada pelo conjunto; ainda não há uma captura de tela final publicada com o hostname novo e as três VLANs juntos na CLI. |
 | **6.02b · Ambiente esperado** (critério separado) | Repetir com Cisco em GNS3 ou Packet Tracer. O IOS foi comprovado no CML; o ensaio GNS3 publicado foi com convidados Linux. [Roteiro GNS3](GNS3-DESAFIO.md) |
 
 A [galeria](evidencias/cml/README.md#validação-somente-leitura) separa o print de divergência em fixture da prova de que o IOS manteve `VLAN_VOZ`. A releitura da startup confirma o salvamento observado. Não foi feito Stop/Start nem restauração do backup.
@@ -74,7 +74,7 @@ A validação da p. 3 usa os valores desejados que o operador enviou no formulá
 | 3.12 | obrigatório | Entregar a URL Git com fontes do backend e do frontend. | comprovado | O clone anônimo inclui o backend Flask e o formulário. | [Backend](../app.py) · [Frontend](../templates/index.html) | Conferência concluída no passo 4. |
 | 3.13 | obrigatório | Entregar o README no repositório. | comprovado | Arquivo rastreado junto ao código. | [README](../README.md) | Concluído. |
 | 3.14 | obrigatório | Evidência do funcionamento do frontend, no README ou em arquivo separado. | comprovado | Há capturas de navegador e tabela de resultado. | [Aplicação no navegador](aplicacao-fixture.jpg) · [S1 Linux, evidências 01–06](ENSAIO-GALPAO.md) | Concluído para o frontend. |
-| 3.15 | obrigatório | Capturas da CLI do switch com VLANs criadas e hostname alterado. | pendente | O console confirma IOS, SSH e hostname alterado. Os nomes das VLANs foram relidos pelo portal e falta a captura dos três diretamente na CLI. | [Ensaio Cisco CML](EVIDENCIA-CML.md) | Capturar show vlan brief e show vlan id 50 na mesma caixa. |
+| 3.15 | obrigatório | Capturas da CLI do switch com VLANs criadas e hostname alterado. | pendente | O funcionamento está comprovado: a transcrição do ACCESS-01 contém as três VLANs e a releitura posterior no mesmo switch mostra o hostname novo. O status desta linha é estrito quanto à captura de tela final da CLI. | [Antes e depois](evidencias/cml/logs/antes-e-depois.md) · [Console com as três VLANs](evidencias/cml/logs/access-01-depois-vlans.console.txt) · [Console após renomear](evidencias/cml/logs/access-01-console-pos-aplicacao.txt) | Para a prova visual final, capturar o hostname e `show vlan brief` na mesma caixa após renomear. |
 | 3.16 | obrigatório | Entregar o arquivo de backup ou indicar sua localização no README. | comprovado | O caminho do arquivo privado está documentado e o formulário confirmou a cópia da caixa no CML. | [Ensaio Cisco CML](EVIDENCIA-CML.md) | A cópia integral permanece privada. |
 | 3.17 | obrigatório | Evidência da execução da validação e dos alertas. | comprovado | O caderno registra o alerta da VLAN 50 e a validação positiva do formulário no IOL. | [Formulário no CML](EVIDENCIA-CML.md) · [Divergência deliberada e releitura no Atlas em IOS](EVIDENCIA-ATLAS-CML.md#divergência-da-vlan-20-em-somente-validar) | Repetir o ensaio deliberado no formulário clássico. |
 | 3.18 | obrigatório | Entregar histórico demonstrando uso adequado de Git, se aplicável. | comprovado | Há histórico de alterações descritivas e o projeto usa Git. | `git log --graph --oneline --all` | Concluído localmente. Preservar o histórico ao distribuir. |
