@@ -1,0 +1,21 @@
+Formulário clássico · SW-BOOT · Cisco IOL L2 em CML
+Recortes do console antes da automação. São de outro ensaio, não da
+sessão do Atlas Campus nos switches ACCESS-01 e ACCESS-02.
+
+SW-BOOT>show version
+Cisco IOS Software [IOSXE], Linux Software (X86_64BI_LINUX_L2-ADVENTERPRISEK9-M), Version 17.15.1, RELEASE SOFTWARE (fc4)
+
+SW-BOOT#show privilege
+Current privilege level is 15
+
+SW-BOOT#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Et0/1, Et0/2, Et0/3
+99   GERENCIA_LAB                     active    Et0/0
+1002 fddi-default                     act/unsup
+1003 token-ring-default               act/unsup
+1004 fddinet-default                  act/unsup
+1005 trnet-default                    act/unsup
+
+As VLANs 10, 20 e 50 ainda não estavam na tabela.

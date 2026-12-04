@@ -15,6 +15,8 @@ O [índice Cisco IOS no CML](cml/README.md) é o ponto de partida. A sequência 
 
 O log do IOS é um **recorte sanitizado**, não uma transcrição integral. Os recibos do backup registram os tamanhos e hashes conferidos no arquivo baixado. Não incluem a configuração. O print do download não está publicado.
 
+**[Antes e depois da configuração](cml/logs/antes-e-depois.md)** · **[Arquivos de log para abrir ou baixar](cml/logs/README.md):** recortes de `show running-config`, `show startup-config`, `show vlan brief`, `show vlan id 20` e do estado inicial do SW-BOOT.
+
 ## Formulário com CLI simulada
 
 - [Tela inicial](fixture/01-formulario.jpg)

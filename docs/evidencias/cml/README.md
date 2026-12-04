@@ -10,6 +10,8 @@ O ensaio do Atlas usou dois switches IOL L2, por SSH/Netmiko, no CML 2.7.2. As a
 | [04 · Backup e download](#04--backup-e-download) | Captura da running, duas leituras e download pelo Firefox na APP | APP conferiu `wc -c` e `sha256sum` nos dois arquivos baixados. Ambos coincidiram com os recibos | Sem prova de restauração. Cópias brutas ficaram privadas |
 | [Validação sem escrita](#validação-somente-leitura) | Comparou VLAN 20 pretendida como `VLAN_VOZ_TESTE` no ACCESS-01 | Console confirmou `20 VLAN_VOZ active` e a releitura do Atlas manteve `VLAN_VOZ` | O teste alterou o valor esperado no formulário |
 
+[Saídas coletadas: running, startup, VLANs, console e recibos](logs/README.md)
+
 ## 01 · Aplicação da configuração
 
 ![O Atlas aplica a prévia do único comando hostname SWITCH-AUTOMATIZADO](01-aplicacao-hostname.png)
