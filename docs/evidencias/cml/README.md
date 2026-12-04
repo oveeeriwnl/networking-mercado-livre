@@ -18,7 +18,7 @@ O aviso confirma que a aplicação foi iniciada. A caixa à esquerda ainda mostr
 
 O ACCESS-01 recebeu o lote de VLANs e apresentou `CONFIG_I` às **05:59:01.676 UTC**. Depois, em prévia isolada, o único comando foi `hostname SWITCH-AUTOMATIZADO`. O console registrou `CONFIG_I` via `vty0` às **06:13:10.944 UTC**. A releitura do Atlas às **06:13:52 UTC** devolveu o hostname novo e as VLANs. Registros apresentados como campos selecionados, sem linhas de log bruto. [Prévia e aplicação no caderno](../../EVIDENCIA-ATLAS-CML.md#access-01)
 
-[Recorte real de Running atual × Proposta e confirmação no ACCESS-01](../../imagens/atlas-access-01-cml.png)
+[Recorte real de Running atual × Proposta e confirmação no ACCESS-01](00-running-vs-proposta.png)
 
 ## 02 · Comando remoto com resposta
 
@@ -58,6 +58,6 @@ Campos selecionados dos recibos da APP. Em cada caso o tamanho e o SHA-256 coinc
 
 Para ver como o alerta aparece, compare as duas colunas no print abaixo. **O print é do formulário clássico com CLI simulada.** A evidência do IOS vem da releitura no Atlas e da saída `20 VLAN_VOZ active` em `show vlan id 20`, na mesma caixa. Para repetir, siga o [passo 4 da operação](../../GUIA-BANCA-CML.md#5-operação-e-aceite).
 
-![Somente validar exibe esperado VLAN_VOZ_TESTE, observado VLAN_VOZ e o alerta de divergência](../../alerta-fixture.jpg)
+![Somente validar exibe esperado VLAN_VOZ_TESTE, observado VLAN_VOZ e o alerta de divergência](../fixture/03-alerta-vlan20.jpg)
 
-[Guia de reprodução](../../GUIA-BANCA-CML.md) · [Checklist do PDF](../../CHECKLIST-PDF.md)
+[Logs e evidências por ambiente](../README.md) · [Guia de reprodução](../../GUIA-BANCA-CML.md) · [Checklist do PDF](../../CHECKLIST-PDF.md)

@@ -4,7 +4,7 @@
 
 **Responsável:** Vinicius Almeida ([oveeeriwnl](https://github.com/oveeeriwnl)).
 
-Para repetir a Parte 1 no IOS, comece com **um IOL L2 autorizado e uma APP no CML**, fixe a chave SSH e abra o formulário no Firefox da APP. O Atlas Campus permite repetir a operação no mesmo tipo de lab com prévia e backup baixável. Para ensaiar a navegação sem a reserva, use a bancada Windows no modo fixture. [Reprodução desde o clone](docs/GUIA-BANCA-CML.md) · [Galeria e índice Cisco](docs/evidencias/cml/README.md) · [Caderno do IOS](docs/EVIDENCIA-ATLAS-CML.md) · [Checklist do PDF](docs/CHECKLIST-PDF.md)
+Para repetir a Parte 1 no IOS, comece com **um IOL L2 autorizado e uma APP no CML**, fixe a chave SSH e abra o formulário no Firefox da APP. O Atlas Campus permite repetir a operação no mesmo tipo de lab com prévia e backup baixável. Para ensaiar a navegação sem a reserva, use a bancada Windows no modo fixture. [Reprodução desde o clone](docs/GUIA-BANCA-CML.md) · [Pasta de evidências: prints e logs](docs/evidencias/README.md) · [Caderno do IOS](docs/EVIDENCIA-ATLAS-CML.md) · [Checklist do PDF](docs/CHECKLIST-PDF.md)
 
 | Critério da Parte 1 | Onde verificar |
 | --- | --- |

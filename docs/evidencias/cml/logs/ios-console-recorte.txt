@@ -1,0 +1,22 @@
+Atlas Campus · Cisco IOL L2 / IOS XE · CML 2.7.2
+Recorte sanitizado da sessão documentada em docs/EVIDENCIA-ATLAS-CML.md.
+As linhas de evento abaixo preservam horário UTC, tipo e interface lógica.
+Credenciais, endereço de origem e configuração integral não foram incluídos.
+
+2026-12-04 05:59:01.676 UTC | ACCESS-01 | %SYS-5-CONFIG_I | configuração por sessão vty0 (lote de VLANs)
+2026-12-04 06:13:08.391 UTC | ACCESS-01 | %SEC_LOGIN-5-LOGIN_SUCCESS | autenticação SSH bem-sucedida
+2026-12-04 06:13:10.944 UTC | ACCESS-01 | %SYS-5-CONFIG_I | configuração por sessão vty0 (mudança de hostname)
+
+Trechos da conferência independente no console após a mudança:
+
+SWITCH-AUTOMATIZADO#show running-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+SWITCH-AUTOMATIZADO#show startup-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+SWITCH-AUTOMATIZADO#show vlan id 20
+20   VLAN_VOZ                         active
+
+A saída da VLAN 20 foi reduzida à linha pertinente. Ela mostra o valor
+observado após o teste de divergência (esperado VLAN_VOZ_TESTE, sem escrita).
+Este recorte não contém as três VLANs da mesma caixa após a mudança de hostname.
+A consulta às três VLANs do ACCESS-02 está na captura 02-consulta-vlan.png.
