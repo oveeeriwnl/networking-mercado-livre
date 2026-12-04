@@ -1,0 +1,23 @@
+Atlas Campus · Cisco IOS XE em CML · 2026-12-04 (UTC)
+
+ACCESS-02 | 05:52:00 UTC | comando remoto no Atlas por SSH/Netmiko
+Fonte: ../02-consulta-vlan.png. Transcrição das colunas VLAN e Name para
+as VLANs do desafio. A captura corta as colunas à direita.
+
+ACCESS-02# show vlan brief
+VLAN Name
+10   VLAN_DADOS
+20   VLAN_VOZ
+50   VLAN_SEGURANCA
+
+ACCESS-01, renomeado para SWITCH-AUTOMATIZADO | conferência pelo console
+Teste somente leitura: esperado VLAN_VOZ_TESTE, observado VLAN_VOZ.
+Trecho da CLI após o teste:
+
+SWITCH-AUTOMATIZADO#show vlan id 20
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+20   VLAN_VOZ                         active
+
+A VLAN 20 manteve o nome original. As duas consultas são de caixas diferentes.
+A grafia sem Ç da VLAN 50 é a que o IOS devolveu.

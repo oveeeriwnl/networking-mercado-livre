@@ -1,0 +1,47 @@
+dialog.interactive-cli {
+  width: min(68rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: clamp(.75rem, 2vw, 1.25rem);
+}
+.interactive-cli::backdrop { background: rgb(12 24 27 / .72); }
+.interactive-cli-head, .interactive-cli-entry, .interactive-cli-shortcuts, .interactive-cli-suggestions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.interactive-cli-head { justify-content: space-between; flex-wrap: wrap; }
+.interactive-cli-head h2 { margin: 0; font-size: clamp(1.1rem, 3vw, 1.4rem); overflow-wrap: anywhere; }
+.interactive-cli p { margin: .45rem 0; }
+.interactive-cli-status { min-height: 1.5em; }
+.interactive-cli-output {
+  background: #141f23;
+  color: #f2f6f4;
+  border: 1px solid #4a6267;
+  border-radius: .5rem;
+  padding: .8rem;
+  margin: .6rem 0;
+  min-height: 6rem;
+  height: min(38dvh, 23rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: .9rem/1.5 ui-monospace, Consolas, monospace;
+}
+.interactive-cli-form label { display: block; margin-bottom: .25rem; }
+.interactive-cli-entry input {
+  flex: 1;
+  min-width: 0;
+  font: 1rem/1.4 ui-monospace, Consolas, monospace;
+}
+.interactive-cli-shortcuts, .interactive-cli-suggestions {
+  flex-wrap: wrap;
+  margin-top: .5rem;
+}
+.interactive-cli-keys { font-size: .85rem; }
+.interactive-cli-suggestions button { font: .85rem/1.5 ui-monospace, Consolas, monospace; }
+.interactive-cli button { min-height: 2.5rem; }
+.interactive-cli :focus-visible { outline: 2px solid #32788c; outline-offset: 2px; }
+.interactive-cli-output:focus-visible { outline-color: #2c778f; }

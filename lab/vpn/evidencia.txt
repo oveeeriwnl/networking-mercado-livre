@@ -1,0 +1,36 @@
+Registro sanitizado de execução em WSL2 JuniperLab
+Ensaio 23783f5d | Início 2026-12-03T12:17:33.246344+00:00 | Código de saída 0
+Comando: python3 -u lab/vpn/ensaio.py
+Trechos observados (identificadores SPI e temporizadores transitórios omitidos)
+
+Linux strongSwan U5.9.14/K6.18.33.2-microsoft-standard-WSL2
+Libreswan 5.2
+192.0.2.1 túnel 169.255.1.1/30 | 10.20.20.0/24 dev mltun scope link
+192.0.2.2 túnel 169.255.1.2/30 | 10.10.10.0/24 dev mltun scope link
+ICMP a → 192.0.2.2: 2 packets transmitted, 2 received
+
+strongSwan | swanctl --list-sas
+ml-lans: #1, ESTABLISHED, IKEv2
+  local  '192.0.2.1' @ 192.0.2.1[500]
+  remote '192.0.2.2' @ 192.0.2.2[500]
+  AES_CBC-256/HMAC_SHA2_256_128/PRF_HMAC_SHA2_256/ECP_384
+  lans: #1, reqid 1, INSTALLED, TUNNEL, ESP:AES_CBC-256/HMAC_SHA2_256_128
+    local  10.10.10.0/24
+    remote 10.20.20.0/24
+Libreswan | ipsec trafficstatus
+#2: "ml-lans", type=ESP, add_time=1796300256, inBytes=0, outBytes=0, maxBytes=2^63B, id='192.0.2.1'
+
+ICMP a → 10.20.20.10: 3 packets transmitted, 3 received
+Início em A: antes=(0, 0, 0, 0) depois=(3, 3, 3, 3) delta=(3, 3, 3, 3) [A enc, B dec, B enc, A dec]
+ICMP b → 10.10.10.10: 3 packets transmitted, 3 received
+Início em B: antes=(3, 3, 3, 3) depois=(6, 6, 6, 6) delta=(3, 3, 3, 3) [A enc, B dec, B enc, A dec]
+WAN | tcpdump no enlace privado: 6 ESP A→B / 6 ESP B→A; 0 ICMP interno na amostra.
+FIB de B → host A com rota removida: RTNETLINK answers: Network is unreachable
+ICMP a → 10.20.20.10: 2 packets transmitted, 0 received
+LAN B durante a falha: 2 Echo Request, 2 Echo Reply.
+Rota de retorno ausente: antes=(6, 6, 6, 6) depois=(8, 8, 6, 6) delta=(2, 2, 0, 0) [A enc, B dec, B enc, A dec]
+ICMP a → 10.20.20.10: 2 packets transmitted, 2 received
+Rota restaurada: antes=(8, 8, 6, 6) depois=(10, 10, 8, 8) delta=(2, 2, 2, 2) [A enc, B dec, B enc, A dec]
+Rekey | Child SA #1 → #2; proposta efetiva AES_CBC-256/HMAC_SHA2_256_128/ECP_384
+ICMP a → 10.20.20.10: 1 packets transmitted, 1 received
+OK | quatro containers próprios removidos, topologia desmontada.

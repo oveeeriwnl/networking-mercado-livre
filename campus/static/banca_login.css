@@ -1,0 +1,11 @@
+.local-entry { width: min(31rem, calc(100% - 2rem)); margin: clamp(2.5rem, 12vh, 8rem) auto; }
+.local-entry header { display: flex; align-items: center; gap: .65rem; padding-bottom: 1rem; border-bottom: 1px solid #bec9c0; }
+.local-entry header strong { font-size: 1.2rem; }
+.local-entry header span { margin-left: auto; color: #455c53; font-size: .88rem; }
+.local-entry h1 { margin: 1.5rem 0 1rem; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.1; }
+.local-entry p { margin: .8rem 0; line-height: 1.55; }
+.local-entry kbd { border: 1px solid #bac4be; border-radius: .25rem; padding: .05rem .3rem; background: #fff; }
+.local-entry details { margin-top: 1.75rem; }
+.local-entry summary { cursor: pointer; color: #254d43; }
+.local-entry form { display: grid; gap: .5rem; margin-top: .9rem; }
+.local-entry button { justify-self: start; }

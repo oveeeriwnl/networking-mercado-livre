@@ -1,0 +1,27 @@
+! GNS3: somente no switch novo, pela console. Renderize com lab/campus/gns3.py.
+! Crie a conta local mlops de privilege 15 na console privada antes deste bloco.
+configure terminal
+hostname SW-BOOT
+ip domain name ml.lab
+vtp mode transparent
+vlan 99
+ name GERENCIA_LAB
+exit
+interface @@MGMT_PORT@@
+ switchport
+ switchport mode access
+ switchport access vlan 99
+ no shutdown
+exit
+interface Vlan99
+ ip address @@MGMT_IP@@ @@MGMT_MASK@@
+ no shutdown
+exit
+crypto key generate rsa general-keys label ML-HOST modulus 2048
+ip ssh rsa keypair-name ML-HOST
+ip ssh version 2
+line vty 0 4
+ login local
+ transport input ssh
+exit
+end

@@ -26,3 +26,56 @@ private/
 clab-*/
 .runtime/
 known_hosts*
+
+# Estado privado da extensão NETCONF e do ensaio IPsec
+*.sqlite*
+*.db
+*.pcapng
+*.p12
+*.pfx
+*.psk
+targets.json
+client_rsa
+host_ecdsa
+
+!lab/vpn/libreswan.conf
+!lab/vpn/swanctl.conf
+
+# Estado e autorização locais do campus Cisco
+operator-code
+fixture-known-hosts
+fixture-password
+fixture-ios/
+.campus-fixture
+*.password
+*.known_hosts
+*.secret
+*.senha
+*.enable
+credenciais/
+aprovacoes/
+core-01.cfg
+access-01.cfg
+access-02.cfg
+r1.cfg
+catalog.json
+sites.json
+
+# Mídias privadas e arquivos de execução gerados pelo GNS3
+*.iso
+*.vmdk
+*.vdi
+*.raw
+*.iou
+*.iourc
+iourc
+.iourc
+*.gns3project
+*.gns3p
+project-files/
+
+# Convites, credenciais, sockets e atalhos locais da banca
+.banca-*
+*.convite
+*.lnk
+*.sock

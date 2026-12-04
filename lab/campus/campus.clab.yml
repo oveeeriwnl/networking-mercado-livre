@@ -1,0 +1,72 @@
+{
+  "name": "ml-campus",
+  "mgmt": {
+    "network": "ml-campus-mgmt",
+    "ipv4-subnet": "172.31.247.0/28",
+    "ipv6-subnet": "fd42:6d6c:247::/64",
+    "external-access": false,
+    "driver-opts": {
+      "com.docker.network.bridge.enable_ip_masquerade": "false"
+    }
+  },
+  "topology": {
+    "defaults": {
+      "image-pull-policy": "Never",
+      "restart-policy": "no"
+    },
+    "nodes": {
+      "core-01": {
+        "kind": "cisco_iol",
+        "type": "L2",
+        "image": "${CAMPUS_IOL_L2}",
+        "startup-config": "input/core-01.cfg",
+        "mgmt-ipv4": "172.31.247.2",
+        "mgmt-ipv6": "fd42:6d6c:247::2"
+      },
+      "access-01": {
+        "kind": "cisco_iol",
+        "type": "L2",
+        "image": "${CAMPUS_IOL_L2}",
+        "startup-config": "input/access-01.cfg",
+        "mgmt-ipv4": "172.31.247.3",
+        "mgmt-ipv6": "fd42:6d6c:247::3"
+      },
+      "access-02": {
+        "kind": "cisco_iol",
+        "type": "L2",
+        "image": "${CAMPUS_IOL_L2}",
+        "startup-config": "input/access-02.cfg",
+        "mgmt-ipv4": "172.31.247.4",
+        "mgmt-ipv6": "fd42:6d6c:247::4"
+      },
+      "r1": {
+        "kind": "cisco_iol",
+        "type": "iol",
+        "image": "${CAMPUS_IOL_L3}",
+        "startup-config": "input/r1.cfg",
+        "mgmt-ipv4": "172.31.247.5",
+        "mgmt-ipv6": "fd42:6d6c:247::5"
+      }
+    },
+    "links": [
+      {
+        "endpoints": [
+          "core-01:Ethernet0/1",
+          "access-01:Ethernet0/1"
+        ]
+      },
+      {
+        "endpoints": [
+          "core-01:Ethernet0/2",
+          "access-02:Ethernet0/1"
+        ]
+      },
+      {
+        "endpoints": [
+          "core-01:Ethernet0/3",
+          "r1:Ethernet0/1"
+        ]
+      }
+    ]
+  }
+}

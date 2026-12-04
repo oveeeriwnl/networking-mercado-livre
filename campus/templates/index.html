@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR" data-access="{{ 'visitante' if visitor else 'operador' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="noc-token" content="{{ csrf_token }}">
+  <title>Atlas Campus · Bancada</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='atlas-campus.svg') }}">
+  {% for sheet in ('campus', 'scene', 'topology', 'operations', 'interactive-cli') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename=sheet ~ '.css') }}">
+  {% endfor %}
+  <script type="module" src="{{ url_for('static', filename='campus.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <svg class="glyph-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m4-10h5m-5 4h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.4"/><path d="m15.4 15.4 4.6 4.6"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-core" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="7.5" rx="1.5"/><rect x="3" y="13" width="18" height="7.5" rx="1.5"/><path d="M6 7h3m2 0h3m3 0h1M6 16.5h3m2 0h3m3 0h1"/></symbol>
+    <symbol id="i-switch" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M5 11h2m2 0h2m2 0h2m3 2h1"/></symbol>
+    <symbol id="i-router" viewBox="0 0 24 24"><ellipse cx="12" cy="7.5" rx="9" ry="3.5"/><path d="M3 7.5v8c0 2 4 3.5 9 3.5s9-1.5 9-3.5v-8M8 14l1.5.4m5 .1L16 14"/></symbol>
+    <symbol id="i-read" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 .5 7M20 3v5h-5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <header class="topbar" id="topbar">
+    <a href="#bancada" class="brand" aria-label="Atlas Campus, bancada">
+      <img class="brandmark" width="42" height="42" src="{{ url_for('static', filename='atlas-campus.svg') }}" alt=""><span>Atlas <strong>Campus</strong></span>
+    </a>
+    <nav class="mainnav" aria-label="Navegação principal">
+      <a href="#bancada" aria-current="page">Bancada</a><a href="#mapa">Topologia</a>
+      <a href="#configuracao">Configuração</a><a href="#backups">Backups</a>
+    </nav>
+    <span id="env-name" class="env"><i aria-hidden="true"></i>Ambiente local</span>
+  </header>
+  <div class="layout" id="layout">
+    <aside id="inventario" class="inventory" aria-labelledby="inventory-heading">
+      <div class="inventory-heading">
+        <h2 id="inventory-heading">Inventário</h2>
+        <button type="button" id="inventory-new" class="inventory-add" aria-label="Cadastrar equipamento" hidden><span aria-hidden="true">+</span> Cadastrar</button>
+        <button id="inventory-close" type="button" class="icon-button" aria-label="Recolher inventário" title="Recolher inventário"><svg aria-hidden="true"><use href="#i-list"/></svg></button>
+      </div>
+      <div class="inventory-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" aria-label="Buscar por nome, IP ou serial" placeholder="Nome, IP ou serial"></div>
+      <div class="inventory-filter-bar"><span aria-live="polite" id="inv-total"></span><button type="button" class="filter-trigger" id="filters-toggle" aria-controls="inventory-filters" aria-expanded="false"><svg aria-hidden="true"><use href="#i-filter"/></svg>Filtros</button></div>
+      <div class="inventory-filters" id="inventory-filters" hidden>
+        <label>Função<select id="role"><option value="">Todas</option></select></label>
+        <label>Estado<select id="status"><option value="">Todos</option></select></label>
+        <label>Plataforma<select id="platform"><option value="">Todas</option></select></label>
+        <label id="inventory-scope-field" hidden>Uso<select id="inventory-scope"><option value="">Todos</option><option value="target">Automação</option><option value="catalog">Somente catálogo</option></select></label>
+      </div>
+      <p role="status" class="notice" id="catalog-notice" hidden></p>
+      <ul class="inventory-rows" id="inventory-rows" aria-label="Equipamentos do inventário"></ul>
+      <div class="pager" aria-label="Paginação">
+        <label>Por página<select id="page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
+        <button type="button" id="prev" class="icon-button" aria-label="Página anterior"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <span id="page" aria-live="polite">1 / 1</span>
+        <button type="button" id="next" class="icon-button" aria-label="Próxima página"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+    </aside>
+    <button class="scrim" type="button" id="drawer-scrim" aria-label="Fechar inventário" tabindex="-1" hidden></button>
+    <main id="main" tabindex="-1">
+      <div class="context-line">
+        <button class="inventory-launch" id="inventory-toggle" type="button" aria-controls="inventario" aria-expanded="true"><svg aria-hidden="true"><use href="#i-list"/></svg>Inventário</button>
+        <div class="site-tools">
+          <label class="site-field">Site <select id="site-select" aria-label="Selecionar site"></select></label>
+          <button type="button" id="site-new" class="inventory-add" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> Novo site</button>
+        </div>
+        <span class="breadcrumbs"><strong id="view-label">Bancada</strong></span>
+      </div>
+      <p id="fatal" role="alert" class="notice error" hidden></p>
+      <p id="site-empty" role="status" class="empty" hidden></p>
+      <div id="asset-head" class="asset-head">
+        <div class="asset-identity">
+          <div class="asset-title"><h1 id="unit-name">Carregando…</h1><span id="unit-status" class="status">Desconhecido</span></div>
+          <p id="asset-meta" class="asset-meta"></p>
+        </div>
+        <div class="asset-actions"><button class="primary" id="read" type="button"><svg aria-hidden="true"><use href="#i-read"/></svg>Ler equipamento</button>
+        <button type="button" id="open-cli-shortcut" hidden>Abrir CLI</button>
+        <a class="button primary" id="visitor-entry" href="/banca/operador" hidden>Entrar como operador</a>
+        <a class="button" id="configure-link" href="#configuracao">Configurar</a></div>
+      </div>
+      <div id="source-line" class="source-line"><span id="fixture" class="source-label" hidden>CLI simulada</span><span id="source-name"></span><time id="read-time"></time></div>
+      <p class="notice" role="status" id="unit-note"></p>
+
+      <section id="bancada" aria-label="Bancada do equipamento">
+        <div class="scene-card">
+          <div class="scene-caption"><h2 id="scene-title">Chassi</h2><span id="profile-note">Frente ilustrativa</span></div>
+          <div class="chassis-wrap" id="studio" data-light="graphite">
+            <canvas id="chassis" tabindex="0" role="img" aria-label="Chassi ilustrativo em perspectiva. Arraste para orbitar ou use as setas para girar. Início repõe a vista."></canvas>
+            <div id="flat-chassis" hidden></div>
+            <div class="view-tools"><button id="rotate" type="button">Girar</button><button id="reset-view" type="button">Repor</button><button id="view-mode" type="button">Vista frontal</button></div>
+          </div>
+          <div id="bridge-ports" class="bridge-ports" aria-label="Interfaces lógicas do bridge" hidden></div>
+          <div id="scene-foot" class="scene-foot"><span id="scene-port-state">Sem leitura de portas</span><div class="led-legend" aria-label="Legenda dos LEDs"><span><i data-led="up"></i>UP</span><span><i data-led="down"></i>DOWN</span><span><i data-led="admin"></i>Admin down</span><span><i data-led="unknown"></i>Desconhecido</span></div></div>
+        </div>
+        <div class="bench-lower">
+          <section class="instrument" aria-labelledby="interface-title"><div class="instrument-head"><h2 id="interface-title" tabindex="-1">Interface</h2><span id="port-count"></span></div>
+            <div class="port-choice"><label for="interface-pick">Porta lógica</label><select id="interface-pick"><option value="">Sem leitura</option></select></div>
+            <p id="port-reading" class="port-reading"></p>
+            <dl id="interface-info" class="telemetry" aria-live="polite" aria-atomic="true"></dl>
+            <details id="port-cli" class="port-cli" hidden><summary>Trecho CLI da interface</summary>
+              <p id="port-cli-source" role="status"></p><pre id="port-cli-stanza"></pre>
+            </details>
+          </section>
+          <section class="instrument" aria-labelledby="identity-title"><div class="instrument-head"><h2 id="identity-title">Identidade</h2></div><dl id="specs" class="identity-list"></dl></section>
+        </div>
+      </section>
+      {% include 'topology.html' %}
+      {% include 'operations.html' %}
+      <dialog id="site-creator" class="op-dialog" aria-labelledby="site-creator-title">
+        <form id="site-create-form">
+          <h2 id="site-creator-title">Novo site</h2>
+          <label for="site-name">Nome do site</label>
+          <input id="site-name" name="name" required maxlength="96" autocomplete="off" autofocus>
+          <p id="site-create-message" role="status"></p>
+          <div class="op-actions"><button type="submit" class="op-primary" id="site-submit">Criar site</button><button type="button" id="site-cancel">Fechar</button></div>
+        </form>
+      </dialog>
+      <dialog id="inventory-editor" class="op-dialog" aria-labelledby="inventory-editor-title">
+        <form id="inventory-form">
+          <h2 id="inventory-editor-title">Cadastrar equipamento</h2>
+          <p id="inventory-editor-help"></p>
+          <label>Nome <input name="name" maxlength="96" required></label>
+          <label>IP <input name="ip" maxlength="45" required spellcheck="false"></label>
+          <label>Porta <input name="port" type="number" min="1" max="65535" required></label>
+          <label>Modelo declarado <input name="platform" maxlength="80" required></label>
+          <label>Papel <select name="role"><option value="access">Acesso</option><option value="core">Núcleo</option><option value="router">Roteador</option><option value="switch">Switch</option></select></label>
+          <label>Site <select name="site" required></select></label>
+          <p id="inventory-observed-serial"></p>
+          <div id="inventory-credentials" hidden>
+            <h3>Acesso SSH da caixa</h3>
+            <p>Campos em branco mantêm o valor atual. A chave de host deve estar conferida no backend.</p>
+            <label>Usuário SSH <input id="inventory-ssh-user" maxlength="128" autocomplete="off" spellcheck="false"></label>
+            <label>Senha SSH <input id="inventory-ssh-password" type="password" maxlength="512" autocomplete="new-password"></label>
+            <button type="button" id="inventory-ssh-save">Atualizar acesso SSH</button>
+          </div>
+          <p id="inventory-message" role="status"></p>
+          <div class="op-actions"><button id="inventory-submit" type="submit" class="op-primary">Salvar ficha</button><button id="inventory-cancel" type="button">Fechar</button></div>
+        </form>
+      </dialog>
+      <dialog id="interactive-cli-dialog" class="interactive-cli"></dialog>
+    </main>
+  </div>
+</body>
+</html>

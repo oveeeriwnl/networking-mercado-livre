@@ -1,0 +1,38 @@
+name: ml-candidato
+mgmt:
+  network: ml-candidato-mgmt
+  ipv4-subnet: 172.31.249.0/28
+  ipv6-subnet: fd42:6d6c:249::/64
+topology:
+  defaults:
+    image-pull-policy: Never
+    restart-policy: "no"
+  nodes:
+    sw:
+      kind: cisco_iol
+      type: L2
+      image: ${ML_IOL_IMAGE}
+      startup-config: boot.cfg
+      mgmt-ipv4: 172.31.249.10
+      mgmt-ipv6: fd42:6d6c:249::a
+    voz-a:
+      kind: linux
+      image: alpine:3.22.1
+      mgmt-ipv4: 172.31.249.11
+      mgmt-ipv6: fd42:6d6c:249::b
+      cmd: sleep 2147483647
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 198.18.20.1/30 dev eth1
+    voz-b:
+      kind: linux
+      image: alpine:3.22.1
+      mgmt-ipv4: 172.31.249.12
+      mgmt-ipv6: fd42:6d6c:249::c
+      cmd: sleep 2147483647
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 198.18.20.2/30 dev eth1
+  links:
+    - endpoints: ["sw:eth1", "voz-a:eth1"]
+    - endpoints: ["sw:eth2", "voz-b:eth1"]

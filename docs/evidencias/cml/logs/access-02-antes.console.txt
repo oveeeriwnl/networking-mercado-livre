@@ -1,0 +1,132 @@
+ACCESS-02 con0 is now available
+
+
+
+
+
+Press RETURN to get started.
+
+
+
+
+*Dec  4 05:07:54.544: %SYS-6-TTY_EXPIRE_TIMER: (exec timer expired, tty 0 (0.0.0.0)), user 
+*Dec  4 05:09:01.921: %SSH-5-SSH_CLOSE: SSH Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher '' closed
+*Dec  4 05:10:28.468: %SSH-5-SSH_CLOSE: SSH Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher '' closed
+ACCESS-02>
+ACCESS-02>
+ACCESS-02>
+ACCESS-02>show ip ssh
+SSH Enabled - version 2.0
+Authentication methods:publickey,keyboard-interactive,password
+Authentication Publickey Algorithms:ssh-rsa,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-ed25519,x509v3-ecdsa-sha2-nistp256,x509v3-ecdsa-sha2-nistp384,x509v3-ecdsa-sha2-nistp521,rsa-sha2-256,rsa-sha2-512,x509v3-rsa2048-sha256
+Hostkey Algorithms:ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256,ssh-rsa
+Encryption Algorithms:chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-gcm,aes256-gcm,aes128-ctr,aes192-ctr,aes256-ctr
+MAC Algorithms:hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com
+KEX Algorithms:curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512
+Authentication timeout: 120 secs; Authentication retries: 3
+Minimum expected Diffie Hellman key size : 2048 bits
+IOS Keys in SECSH format(ssh-rsa, base64 encoded): ACCESS-02.atlas.lab
+Modulus Size : 2048 bits
+[material público da chave SSH suprimido]
+[material público da chave SSH suprimido]
+[material público da chave SSH suprimido]
+[material público da chave SSH suprimido]
+[material público da chave SSH suprimido]
+IOS Keys in SECSH format(ssh-ec, base64 encoded): NONE
+ACCESS-02>
+*Dec  4 05:14:24.261: %SSH-5-SSH_CLOSE: SSH Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher '' closed
+ACCESS-02>
+*Dec  4 05:14:45.523: %SSH-4-SSH2_UNEXPECTED_MSG: Unexpected message type has arrived. Terminating the connection from 172.31.247.1
+ACCESS-02>
+*Dec  4 05:14:45.523: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'chacha20-poly1305@openssh.com', hmac 'hmac-sha2-256-etm@openssh.com' Failed
+*Dec  4 05:14:45.523: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'chacha20-poly1305@openssh.com', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+ACCESS-02>
+*Dec  4 05:17:38.954: %SSH-5-SSH_CLOSE: SSH Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher '' closed
+ACCESS-02>
+*Dec  4 05:19:34.187: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:19:34.417: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:19:34 UTC Fri Dec 4 2026
+*Dec  4 05:19:34.417: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:19:38.857: %SYS-6-LOGOUT: User mlops has exited tty session 2(172.31.247.1)
+ACCESS-02>
+*Dec  4 05:19:38.857: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+*Dec  4 05:19:42.150: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:19:42.379: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:19:42 UTC Fri Dec 4 2026
+*Dec  4 05:19:42.379: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:19:43.637: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+*Dec  4 05:19:59.896: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:20:00.125: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:20:00 UTC Fri Dec 4 2026
+*Dec  4 05:20:00.125: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:20:01.998: %SYS-6-LOGOUT: User mlops has exited tty session 2(172.31.247.1)
+ACCESS-02>
+*Dec  4 05:20:01.998: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+*Dec  4 05:21:29.643: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:21:29.872: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:21:29 UTC Fri Dec 4 2026
+*Dec  4 05:21:29.872: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:21:32.820: %SYS-6-LOGOUT: User mlops has exited tty session 2(172.31.247.1)
+ACCESS-02>
+*Dec  4 05:21:32.820: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+ACCESS-02>
+ACCESS-02>sho
+ACCESS-02>show inte
+ACCESS-02>show vl    
+ACCESS-02>show vlan bri
+ACCESS-02>show vlan brief 
+
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Et0/1, Et0/2, Et0/3
+99   GERENCIA_OOB                     active    Et0/0
+901  CAMPUS_TRANSITO                  active    
+1002 fddi-default                     act/unsup 
+1003 token-ring-default               act/unsup 
+1004 fddinet-default                  act/unsup 
+1005 trnet-default                    act/unsup 
+ACCESS-02>
+*Dec  4 05:29:23.225: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:29:23.455: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:29:23 UTC Fri Dec 4 2026
+*Dec  4 05:29:23.455: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:29:27.822: %SYS-6-LOGOUT: User mlops has exited tty session 2(172.31.247.1)
+ACCESS-02>
+*Dec  4 05:29:27.822: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+*Dec  4 05:30:31.749: %SSH-5-SSH2_SESSION: SSH2 Session request from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 05:30:31.989: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: mlops] [Source: 172.31.247.1] [localport: 22] at 05:30:31 UTC Fri Dec 4 2026
+*Dec  4 05:30:31.989: %SSH-5-SSH2_USERAUTH: User 'mlops' authentication for SSH2 Session from 172.31.247.1 (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-02>
+*Dec  4 05:30:34.330: %SYS-6-LOGOUT: User mlops has exited tty session 2(172.31.247.1)
+ACCESS-02>
+*Dec  4 05:30:34.330: %SSH-5-SSH2_CLOSE: SSH2 Session from 172.31.247.1 (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-02>
+ACCESS-02>
+ACCESS-02>en
+ACCESS-02>enable 
+ACCESS-02#terminal length 0
+ACCESS-02#show version | include Cisco IOS|System image file
+Cisco IOS Software [IOSXE], Linux Software (X86_64BI_LINUX_L2-ADVENTERPRISEK9-M), Version 17.15.1, RELEASE SOFTWARE (fc4)
+System image file is "unix:/x86_64_crb_linux_l2-adventerprisek9-ms.iol"
+ACCESS-02#show running-config | include ^hostname
+hostname ACCESS-02
+ACCESS-02#show ip interface brief | include Vlan99
+Vlan99                 172.31.247.4    YES TFTP   up                    up      
+ACCESS-02#show vlan brief
+
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Et0/1, Et0/2, Et0/3
+99   GERENCIA_OOB                     active    Et0/0
+901  CAMPUS_TRANSITO                  active    
+1002 fddi-default                     act/unsup 
+1003 token-ring-default               act/unsup 
+1004 fddinet-default                  act/unsup 
+1005 trnet-default                    act/unsup 
+ACCESS-02#

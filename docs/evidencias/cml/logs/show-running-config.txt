@@ -1,0 +1,37 @@
+Atlas Campus · Cisco IOS XE em CML · 2026-12-04 (UTC)
+Recortes de configuração coletados no ensaio. Não são backups restauráveis.
+
+ACCESS-02 | 05:45:51 UTC
+Origem: backup da running-config criado e baixado pelo Atlas na APP.
+Trecho selecionado, sem demais seções:
+
+hostname ACCESS-02
+vlan 10
+ name VLAN_DADOS
+vlan 20
+ name VLAN_VOZ
+vlan 50
+ name VLAN_SEGURANCA
+
+ACCESS-01 | 06:01:38 UTC
+Origem: backup da running-config criado e baixado pelo Atlas na APP,
+antes da alteração de hostname. Trecho selecionado, sem demais seções:
+
+hostname ACCESS-01
+vlan 10
+ name VLAN_DADOS
+vlan 20
+ name VLAN_VOZ
+vlan 50
+ name VLAN_SEGURANCA
+
+ACCESS-01, após alteração de hostname | conferência independente via console
+Os dois comandos a seguir exibiram apenas a linha de hostname. Não são
+uma releitura das três VLANs no console após a troca de nome.
+
+SWITCH-AUTOMATIZADO#show running-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+SWITCH-AUTOMATIZADO#show startup-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+
+Tamanho e SHA-256 dos arquivos originais: backup-recibos.jsonl

@@ -1,0 +1,24 @@
+{
+  "capturado_utc": "2026-12-03T19:00:04+00:00",
+  "cliente": "Python urllib no loopback do compute; sessão HTTP com cookie. JavaScript transferido; execução em navegador gráfico não ensaiada.",
+  "executor": "QEMU TCG x86_64, APP independente em namespace de rede Linux privado",
+  "visitado": "http://127.0.0.1:18573/",
+  "checks": {
+    "html": 200,
+    "/static/dashboard.js": 200,
+    "/static/style.css": 200,
+    "inventario": 200,
+    "host_externo": 400,
+    "post_sem_csrf": 403,
+    "origem_cruzada": 403,
+    "post_registro_local_com_csrf": 200
+  },
+  "listeners_no_compute": [
+    "127.0.0.1:18573"
+  ],
+  "titulo": "Portal do laboratório · Console NOC",
+  "rede_de_gestao": "hub interno sem outros convidados",
+  "switches_netconf_conectados": 0,
+  "contas_reais": false,
+  "processos_da_prova_ativos_apos_encerramento": 0
+}
