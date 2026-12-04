@@ -58,16 +58,24 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
         linux_ids = frozenset(n["id"] for n in linux_spec["nodes"])
         configured = sites.load(linux_spec)
         if linux_ids:
-            inventory_networks.update({n["site"]: linux_spec["mgmt"]["subnet"] for n in configured["nodes"] if n.get("site")})
+            linux_network = (linux_spec["mgmt"]["subnet"],)
+            inventory_networks.update({n["site"]: linux_network for n in configured["nodes"] if n.get("site")})
         if integrated:
             cisco = settings.scenario()
-            inventory_networks["site-demo"] = cisco["mgmt"]["subnet"]
+            inventory_networks["site-demo"] = (cisco["mgmt"]["subnet"],)
             spec = sites.integrated(cisco, configured)
         else:
             spec = configured
     else:
         spec = sites.load(settings.scenario(fixture=fixture))
-        inventory_networks.update({n["site"]: spec["mgmt"]["subnet"] for n in spec["nodes"] if n.get("site")})
+        inventory_networks.update({n["site"]: (spec["mgmt"]["subnet"],) for n in spec["nodes"] if n.get("site")})
+    # Endereços consultivos podem usar as redes já aprovadas do laboratório.
+    # Criar um site não altera destinos nem cria uma rede de gerência.
+    approved_networks = {prefix for prefixes in inventory_networks.values() for prefix in prefixes}
+    if spec.get("mgmt"):
+        approved_networks.add(spec["mgmt"]["subnet"])
+    if linux_ids:
+        approved_networks.add(linux_spec["mgmt"]["subnet"])
     nodes = {node["id"]: node for node in spec["nodes"]}
     cache = {}
     previews = {}
@@ -97,9 +105,13 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
                 abort(403, description="Entrada restrita ao lançador local.")
             if not bench_sessions.direct(request):
                 abort(403, description="O acesso da banca exige conexão direta e a origem local exata.")
+            if bench_sessions.transparent:
+                bench_sessions.admit()
             if request.endpoint in ("pair", "unlock"):
                 abort(403, description="Use o atalho ou entre na aplicação.")
             if request.path.startswith("/api/nodes/") and not bench_sessions.status()["authorized"]:
+                if bench_sessions.transparent:
+                    abort(403, description="Sessão local expirada. Reabra a Bancada neste Windows.")
                 abort(403, description="Entre na aplicação com o atalho Abrir Atlas Banca.")
         elif (linux or integrated) and request.path.startswith("/api/nodes/"):
             authorized()
@@ -256,18 +268,39 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
         if local_visit and not bench_sessions.status()["authorized"]:
             return jsonify(visit_spec)
         catalog_records, catalog_error = catalog.load([inventory.presentation(n) for n in nodes.values()])
-        return jsonify(**{**spec, "nodes": [public_node(k) for k in nodes],
+        available_sites = spec.get("sites") or []
+        if session_status()["authorized"]:
+            available_sites = available_sites + sites.registered(spec)
+        return jsonify(**{**spec, "sites": available_sites, "nodes": [public_node(k) for k in nodes],
                           "catalog": catalog_records, "catalog_error": catalog_error,
                           "mode": "integrado" if integrated else "linux" if linux else "fixture" if fixture else "lab"})
+
+    @app.post("/api/sites")
+    def create_site():
+        authorized()
+        name = data_fields({"name"}, {"name"})["name"]
+        try:
+            site = sites.create(spec, name)
+        except settings.SetupError:
+            raise
+        except sites.Conflict as exc:
+            abort(409, description=str(exc))
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        except OSError:
+            abort(409, description="Confira o arquivo privado de sites.")
+        return jsonify(site=site), 201
 
     @app.post("/api/inventory")
     @app.post("/api/inventory/<key>")
     def change_inventory(key=None):
         authorized()
         body = data_fields(inventory.FIELDS, inventory.FIELDS)
-        valid_sites = {row["id"] for row in spec.get("sites", [])}
+        added_sites = sites.registered(spec)
+        valid_sites = {row["id"] for row in (spec.get("sites") or []) + added_sites}
+        networks = inventory_networks | {site["id"]: approved_networks for site in added_sites}
         try:
-            record = inventory.change(body, nodes, valid_sites, inventory_networks, key)
+            record = inventory.change(body, nodes, valid_sites, networks, key)
         except KeyError:
             abort(404, description="Equipamento fora do inventário.")
         except (OSError, ValueError) as exc:

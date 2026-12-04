@@ -79,3 +79,51 @@ export function inventoryEditor({get, sites, request, changed}) {
   dialog.addEventListener("close", clearCredentials);
   return {open, close};
 }
+
+export function siteCreator({get, create, selectCreated, allowed}) {
+  const dialog = get("site-creator"), form = get("site-create-form");
+  const name = get("site-name"), submit = get("site-submit"), cancel = get("site-cancel");
+  const message = get("site-create-message");
+  let saving = false, created = null;
+
+  get("site-new").addEventListener("click", () => {
+    if (!allowed() || saving) return;
+    created = null;
+    form.reset();
+    name.readOnly = false;
+    message.textContent = "";
+    submit.textContent = "Criar site";
+    dialog.showModal();
+    name.focus();
+  });
+  cancel.addEventListener("click", () => { if (!saving) dialog.close(); });
+  dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (saving || !allowed()) return;
+    const title = name.value.trim();
+    if (!title || !form.reportValidity()) {
+      message.textContent = "Informe o nome do site.";
+      name.focus();
+      return;
+    }
+    saving = true;
+    submit.disabled = cancel.disabled = true;
+    name.readOnly = true;
+    message.textContent = "";
+    try {
+      // Se a releitura do cenário falhar, repetir o envio apenas recarrega o site já criado.
+      if (!created) created = (await create(title)).site;
+      await selectCreated(created.id);
+      dialog.close();
+      get("site-select").focus();
+    } catch (error) {
+      message.textContent = created ? "Site criado. Não foi possível abrir o inventário. " + error.message : error.message;
+      if (created) submit.textContent = "Abrir site criado";
+    } finally {
+      name.readOnly = Boolean(created);
+      saving = false;
+      submit.disabled = cancel.disabled = false;
+    }
+  });
+}

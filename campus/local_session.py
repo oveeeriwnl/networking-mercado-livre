@@ -81,7 +81,7 @@ class BoundLoopback:
             raise settings.SetupError("O pareamento requer um socket em escuta.")
         self.bound = listener.getsockname()
 
-    def direct_peer(self, req):
+    def direct_peer(self, req, *, public_host=None):
         sock = req.environ.get("werkzeug.socket")
         if not self.bound or not isinstance(sock, socket.socket) or sock.family != socket.AF_INET:
             return False
@@ -95,6 +95,8 @@ class BoundLoopback:
         hosts = {f"{host}:{self.bound[1]}" for host in ("localhost", "127.0.0.1")}
         if self.bound[1] == 80:
             hosts.update(("localhost", "127.0.0.1"))
+        if public_host is not None:
+            hosts = {public_host}
         return not forwarded and req.remote_addr == "127.0.0.1" and req.host.lower() in hosts
 
     def direct(self, req):

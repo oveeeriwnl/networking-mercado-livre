@@ -1,8 +1,14 @@
 # Atlas Campus · Laboratório Networking Mercado Livre
 
-No Windows, use **Abrir Atlas Banca** para iniciar a sessão no Chrome e chegar à **Bancada** em `http://127.0.0.1:5241/#bancada`. No perfil de visita, o comando PowerShell `.\tools\Abrir-AtlasBanca.ps1 -VisitaLocal` inicia a URL local para navegar pelo desenho declarado em uma aba existente. Prepare o venv do clone conforme o roteiro abaixo. No perfil de operador, a URL direta apresenta a entrada da aplicação. A chave de automação e a chave de host conferida ficam no backend. [Preparar a entrada local](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
+No Windows, ative o **perfil de bancada local** uma vez para abrir `http://127.0.0.1:5241/#bancada` diretamente no navegador desta conta. O Atlas usa a identidade do processo Windows para abrir a sessão, inclusive no Chrome anônimo. A chave de automação e a chave de host conferida ficam no backend. O perfil por convite continua disponível para instalações que o utilizam. [Bancada local Windows](docs/BANCA-WINDOWS.md) · [Entrada por convite](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
 
-Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. Os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A operação em IOS aguarda mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)
+Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. No perfil sem matrícula, os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A execução do cenário Cisco completo requer mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)
+
+Use **+ Novo site** para criar um site vazio e **Editar** na ficha para atualizar o equipamento selecionado. [Operação da bancada](docs/BANCA.md)
+
+![Bancada do Atlas Campus com o inventário de quatro equipamentos, o chassi 3D do CORE-01 e os detalhes da interface selecionada.](docs/imagens/atlas-campus-demo.png)
+
+*Captura da demonstração local do Atlas Campus, com CLI simulada e endereços de documentação. O ensaio do formulário clássico em Cisco IOS está registrado separadamente.*
 
 | Trilha | O que a banca pode verificar |
 |---|---|
@@ -10,6 +16,8 @@ Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, 
 | **Ensaio anterior — painel NOC com Linux** | O cliente HTTP na VM APP exercitou a prévia e a aplicação pelo Flask `noc.app` em S1/S2 no GNS3 Server 2.2.61. Uma verificação independente releu as quatro cópias após a interrupção do primeiro coletor. A e B responderam 2/2 em cada sentido. O tronco transportou 32 quadros com tag 20. Dois ARPs com tag 4093 chegaram ao acesso e zero ao tronco. [Aceite GNS3](docs/ACEITE-GNS3.md) · [Ensaio em namespaces](lab/netconf/EVIDENCIAS.md) |
 | **Parte 1 do PDF · switch Cisco** | O formulário original em `app.py` usa Netmiko/SSH e compara VLANs e hostname relidos do IOS. Um único switch L2 autorizado e a máquina APP bastam para o formulário. O roteiro acrescenta dois hosts para testar a VLAN 20. O formulário já operou em IOL L2 no CML. A variante GNS3 com IOS e a grafia exata da VLAN 50 seguem pendentes. [Ensaio real no CML](docs/EVIDENCIA-CML.md) [Roteiro mínimo Cisco](docs/GNS3-DESAFIO.md) |
 | **Campus Cisco ampliado** | CORE-01, ACCESS-01, ACCESS-02 e R1, com gerência separada e teste da Loopback0. O Atlas mostra configuração, inventário, topologia e histórico privado por caixa. Sua demonstração com CLI sintética permite ensaiar a interface. Os resultados de IOS têm critérios próprios. [Site Demo Cisco e critérios de aceite](docs/SITE-DEMO-CISCO.md) · [Montagem GNS3](docs/GNS3.md) · [Demonstração sintética](docs/ENSAIO-CAMPUS.md) |
+
+**Atlas Campus em Cisco IOS.** O ensaio com os switches ACCESS-02 e ACCESS-01 no CML registrou prévia, aplicação e releitura de VLANs, salvamento e conferência independente dos backups baixados na APP. No ACCESS-01, a consulta após o alerta deliberado confirmou a VLAN 20 inalterada, e o console confirmou o novo hostname na running e na startup. [Evidências dos dois switches](docs/EVIDENCIA-ATLAS-CML.md)
 
 O PDF admite switch Cisco real ou simulado na página 2 e cita GNS3 ou Packet Tracer na página 6. A demonstração Linux tem evidência de rede própria. O aceite Cisco exige a sessão SSH, a CLI e a persistência do NOS escolhido. [Checklist por requisito](docs/CHECKLIST-PDF.md) · [Matriz e evidências](docs/MATRIZ-ACEITE.md)
 
@@ -158,7 +166,7 @@ Para recuperar uma execução parcial, identifique o `_antes.json` pelo horário
 |---|---|---|
 | p. 2 · Git e frontend editável | `app.py`, `templates/index.html`, `static/lab.css` | Repositório e formulário verificados. [Captura real](docs/formulario.jpg) · [GitHub público](https://github.com/oveeeriwnl/networking-mercado-livre) |
 | pp. 2–3 · hostname e VLANs | `switch_ops.py`, `lab/` | CML com Netmiko/SSH confirmou o hostname e os nomes das VLANs 10 e 20. O literal com Ç na VLAN 50 divergiu. Falta a leitura independente das três VLANs pela CLI. [Ensaio Cisco CML](docs/EVIDENCIA-CML.md) |
-| p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | No CML, o formulário bloqueou o save na divergência da VLAN 50. Após a escolha explícita de grafia sem Ç, confirmou startup e criação da cópia privada. A conferência independente do arquivo, o reboot e o alerta deliberado da VLAN 20 no IOS seguem pendentes. [Relato CML](docs/EVIDENCIA-CML.md) · [Alerta da VLAN 20 na fixture](docs/alerta-fixture.jpg) |
+| p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | No CML, o formulário bloqueou o save na divergência da VLAN 50. Após a escolha explícita de grafia sem Ç, confirmou startup e criação da cópia privada. A conferência independente do arquivo, o Stop/Start e o alerta deliberado da VLAN 20 seguem como passos de reprodução no formulário clássico. O Atlas comprovou o alerta deliberado e a conferência dos downloads no IOS. [Formulário clássico no CML](docs/EVIDENCIA-CML.md) · [Atlas no CML](docs/EVIDENCIA-ATLAS-CML.md) |
 | p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Falta a captura de CLI com hostname e nomes completos das três VLANs no mesmo switch. [Ensaio Cisco CML](docs/EVIDENCIA-CML.md) |
 | pp. 4–5 · parâmetros, APIs, VPN e diagnóstico | `docs/PLANO_VPN_IPSEC.md` | Plano FortiOS 7.6.5 / PAN-OS 11.2 entregue. Simulação em firewall e scripts de VPN são bônus |
 | p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. O formulário clássico operou em IOS no CML. Falta o ensaio Cisco em um dos emuladores citados na p. 6. [Verificação da entrega pública](#verificar-a-entrega-pública) |
@@ -194,7 +202,7 @@ tools/auditar_publicacao.py   conferência de arquivos e histórico
 
 ## Verificar a entrega pública
 
-Em 3 de dezembro de 2026, às 22h55min46s UTC, a API do GitHub, a página do repositório e o README responderam HTTP 200 sem login. O Git anunciou apenas a branch `main`. O clone integral confirmou 52 commits, a revisão `ab33808d5a45529eb9cd4c5681a204449e443099` e a integridade do histórico por `git fsck --full`. Esse SHA identifica a primeira verificação pública. [Repositório](https://github.com/oveeeriwnl/networking-mercado-livre) · [Árvore verificada](https://github.com/oveeeriwnl/networking-mercado-livre/tree/ab33808d5a45529eb9cd4c5681a204449e443099)
+Em 3 de dezembro de 2026, às 22h55min46s UTC, a API do GitHub, a página do repositório e o README responderam HTTP 200 sem login. O Git anunciou apenas a branch `main`. O clone integral confirmou 52 commits, a revisão `ab33808d5a45529eb9cd4c5681a204449e443099` e a integridade do histórico por `git fsck --full`. Esse SHA registra a primeira verificação pública. Os comandos abaixo consultam a revisão pública atual. [Repositório](https://github.com/oveeeriwnl/networking-mercado-livre)
 
 A banca pode repetir os dois testes de acesso sem login ao final desta seção. O procedimento histórico usado para preparar repositórios novos permanece disponível a seguir.
 

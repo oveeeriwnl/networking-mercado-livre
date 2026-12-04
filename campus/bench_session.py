@@ -69,6 +69,8 @@ def issue_launcher(port):
 
 
 class BenchSessions(BoundLoopback):
+    transparent = False
+
     def __init__(self):
         self.bound = None
         self.lock = threading.Lock()
@@ -171,7 +173,57 @@ class BenchSessions(BoundLoopback):
             return True
 
 
+class WindowsBenchSessions(BenchSessions):
+    """A sessão depende da autorização nativa do mediador para cada requisição."""
+    transparent = True
+
+    def __init__(self, public_port):
+        super().__init__()
+        self.public_host = f"127.0.0.1:{public_port}"
+        state = settings.state_dir()
+        path = state / ".broker-local-key"
+        try:
+            write_new(path, secrets.token_hex(32))
+        except FileExistsError:
+            pass
+        self.key = settings.private_text(path, state)
+        if not HEX.fullmatch(self.key):
+            raise settings.SetupError("Confira a chave privada do mediador Windows.")
+
+    @contextmanager
+    def running(self, listener):
+        self.bind(listener)
+        if self.public_host == f"127.0.0.1:{self.bound[1]}":
+            raise settings.SetupError("O mediador Windows requer uma porta interna separada.")
+        yield
+
+    def direct(self, req):
+        proof = req.headers.get("X-Atlas-Local-Broker", "")
+        if not HEX.fullmatch(proof) or not hmac.compare_digest(self.key, proof):
+            return False
+        origin = req.headers.get("Origin")
+        return (self.direct_peer(req, public_host=self.public_host)
+                and req.headers.get("Sec-Fetch-Site") in (None, "none", "same-origin")
+                and (origin == f"http://{self.public_host}"
+                     or (origin is None and req.method in ("GET", "HEAD"))))
+
+    def admit(self):
+        if request.method in ("GET", "HEAD") and not self.status()["authorized"]:
+            session.clear()
+            session["nonce"] = secrets.token_urlsafe(32)
+            session["banca_until"] = time.time() + SESSION_SECONDS
+            session.permanent = True
+
+
 def install_routes(app, manager, *, start_on_bench=False, local_visit=False):
+    if manager.transparent:
+        @app.get("/entrar")
+        @app.get("/banca/operador")
+        def bench_login_page():
+            return redirect(url_for("index"))
+
+        return
+
     def page(kind):
         session.setdefault("nonce", secrets.token_urlsafe(32))
         return render_template("banca_login.html", csrf_token=session["nonce"], kind=kind,

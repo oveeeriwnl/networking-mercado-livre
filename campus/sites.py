@@ -1,8 +1,10 @@
 """Localidades do inventário. Não concedem acesso nem definem destinos de rede."""
 import json
 import re
+import unicodedata
+import uuid
 
-from . import settings
+from . import inventory, settings
 
 
 SITE_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
@@ -51,6 +53,64 @@ def load(spec):
         return parse(spec, data)
     except ValueError as exc:
         raise settings.SetupError(f"Confira sites.json ({exc}).") from None
+
+
+REGISTRY = "site-registry.json"
+SITE_LIMIT = 1000
+
+
+class Conflict(ValueError):
+    """Um nome ou cadastro existente impede a operação."""
+
+
+def _name_key(name):
+    return " ".join(unicodedata.normalize("NFC", name).casefold().split())
+
+
+def registered(spec, root=None):
+    """Leia os novos sites sem reatribuir nós ou alterar o site inicial."""
+    root = settings.state_dir() if root is None else root
+    try:
+        records = json.loads(settings.private_text(root / REGISTRY, root))
+    except FileNotFoundError:
+        return []
+    except (ValueError, OSError, RecursionError):
+        raise settings.SetupError("Confira o arquivo privado de sites criados no Atlas.") from None
+    try:
+        records = parse({"nodes": []}, {"sites": records})["sites"]
+        existing = spec.get("sites") or []
+        ids = {site["id"] for site in existing}
+        names = {_name_key(site["name"]) for site in existing}
+        for site in records:
+            identity = _name_key(site["name"])
+            if site["id"] in ids or identity in names:
+                raise ValueError()
+            ids.add(site["id"])
+            names.add(identity)
+        if len(records) + len(existing) > SITE_LIMIT:
+            raise ValueError()
+    except ValueError:
+        raise settings.SetupError("O cadastro privado de sites conflita com o cenário do Atlas.") from None
+    return records
+
+
+def create(spec, name):
+    if not isinstance(name, str) or not name.isprintable():
+        raise ValueError("Informe um nome de site sem caracteres de controle.")
+    name = unicodedata.normalize("NFC", name.strip())
+    if not 1 <= len(name) <= 96:
+        raise ValueError("Use de 1 a 96 caracteres no nome do site.")
+    root = settings.state_dir()
+    with inventory.editing(root):
+        records = registered(spec, root)
+        existing = (spec.get("sites") or []) + records
+        if any(_name_key(site["name"]) == _name_key(name) for site in existing):
+            raise Conflict("Já existe um site com esse nome.")
+        if len(existing) >= SITE_LIMIT:
+            raise Conflict("O Atlas atingiu o limite de sites neste cenário.")
+        site = {"id": "site-" + uuid.uuid4().hex, "name": name}
+        inventory.save_private(root, REGISTRY, records + [site])
+        return site
 
 
 def visitor_scenario():

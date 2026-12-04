@@ -26,7 +26,7 @@ def _read(name, default):
         return default
 
 
-def _save(root, filename, value):
+def save_private(root, filename, value):
     data = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
     if len(data) > 262144:
         raise ValueError("O inventário atingiu o limite do arquivo privado.")
@@ -43,7 +43,7 @@ def _save(root, filename, value):
 
 
 @contextmanager
-def _editing(root):
+def editing(root):
     fd = os.open(root / ".inventory.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
@@ -101,7 +101,7 @@ def change(values, nodes, sites, networks, key=None):
     """Só altera apresentação e catálogo. Nunca altera credenciais nem destinos."""
     root = settings.state_dir()
     item = _form(values, sites)
-    with _editing(root):
+    with editing(root):
         records = _read(RECORDS, [])
         labels = _labels()
         active = [presentation(n, labels) for n in nodes.values()]
@@ -115,7 +115,7 @@ def change(values, nodes, sites, networks, key=None):
                    for n in active + existing):
                 raise ValueError("Já existe um equipamento com esse nome.")
             labels[key] = {field: item[field] for field in ("name", "platform")}
-            _save(root, ALIASES, labels)
+            save_private(root, ALIASES, labels)
             return presentation(node, labels)
 
         previous = None
@@ -130,9 +130,9 @@ def change(values, nodes, sites, networks, key=None):
         registered = previous and all(previous.get(field) == item[field] for field in ("site", "ip"))
         if not registered:
             address = ip_address(item["ip"])
-            prefix = networks.get(item["site"])
-            network = ip_network(prefix) if prefix is not None else None
-            if network is None or address not in network or address in {network.network_address, network.broadcast_address}:
+            approved = (ip_network(prefix) for prefix in networks.get(item["site"], ()))
+            if not any(address in network and address not in {network.network_address, network.broadcast_address}
+                       for network in approved):
                 raise ValueError("Use um endereço pertencente à rede de gerência aprovada para este Site.")
         if previous is None:
             raw_key = uuid.uuid4().hex
@@ -141,7 +141,7 @@ def change(values, nodes, sites, networks, key=None):
             previous.update(item)
 
         result = catalog.parse(json.dumps(records), active)
-        _save(root, RECORDS, records)
+        save_private(root, RECORDS, records)
         return next(record for record in result if record["id"] == "catalog:" + raw_key)
 
 
@@ -157,7 +157,7 @@ def update_ssh(node, fields, root):
         raise ValueError("Usuário SSH fora do formato aceito.")
     if len(password) > 512 or any(char in password for char in "\r\n\0"):
         raise ValueError("A senha SSH deve caber em uma linha.")
-    with _editing(root):
+    with editing(root):
         manifest_path = root / "targets.json"
         try:
             manifest = json.loads(settings.private_text(manifest_path, root))
@@ -202,7 +202,7 @@ def update_ssh(node, fields, root):
             updated["password_file"] = str(secret_path)
         manifest[key] = updated
         try:
-            _save(root, "targets.json", manifest)
+            save_private(root, "targets.json", manifest)
         except Exception:
             if secret_path is not None:
                 secret_path.unlink(missing_ok=True)

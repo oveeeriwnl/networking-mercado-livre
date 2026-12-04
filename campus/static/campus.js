@@ -3,7 +3,7 @@ import { ChassisView } from "./scene.js";
 import { operations } from "./operations.js";
 import { topology } from "./topology.js";
 import { initInteractiveCLI } from "./interactive-cli.js";
-import { inventoryEditor } from "./inventory-editor.js";
+import { inventoryEditor, siteCreator } from "./inventory-editor.js";
 
 const visiting = document.documentElement.dataset.access === "visitante";
 const byId = id => document.getElementById(id);
@@ -119,6 +119,7 @@ const work = operations({
   setBusy: (busy, targetLocked) => {
     byId("read").disabled = busy || state.reading;
     byId("site-select").disabled = targetLocked || state.reading;
+    byId("site-new").disabled = targetLocked || state.reading;
   }
 });
 const terminal = initInteractiveCLI({
@@ -144,6 +145,17 @@ const editor = inventoryEditor({
     refresh();
   }
 });
+siteCreator({
+  get: byId,
+  allowed: () => !visiting && !state.reading && !work.targetLocked(),
+  create: name => request("/api/sites", {name}),
+  async selectCreated(id) {
+    const data = await request("/api/scenario");
+    if (!data.sites?.some(site => site.id === id)) throw Error("Atualize novamente a lista de sites.");
+    loadScenario(data);
+    await setSite(id);
+  }
+});
 const map = topology({
   nodes: () => state.nodes, links: () => state.links, loopback: () => state.loopback,
   selected: node, snapshots: () => state.snapshots, select, fixture,
@@ -164,9 +176,8 @@ function enumerateFilter(id, values) {
 }
 function drawInventory() {
   const all = [...state.nodes, ...state.catalog];
-  byId("inventory-edit-actions").hidden = visiting;
+  byId("inventory-new").hidden = visiting;
   byId("inventory-new").disabled = !state.sites.some(site => !site.id.startsWith("@"));
-  byId("inventory-edit").disabled = !node() || byId("inventory-new").disabled;
   const roleOf = item => Object.hasOwn(roleNames, item.role) ? roleNames[item.role] : item.role;
   enumerateFilter("role", all.map(roleOf));
   enumerateFilter("status", all.map(n => stateOf(n).text));
@@ -184,7 +195,8 @@ function drawInventory() {
   const size = Number(byId("page-size").value) || 10;
   const pages = Math.max(1, Math.ceil(hits.length / size));
   state.page = Math.min(pages, Math.max(1, state.page));
-  const restore = document.activeElement?.closest("#inventory-rows button")?.dataset.key;
+  const focused = document.activeElement?.closest("#inventory-rows button");
+  const restore = focused?.dataset.key, editFocus = focused?.dataset.editId;
   const list = byId("inventory-rows");
   list.replaceChildren();
   for (const item of hits.slice((state.page - 1) * size, state.page * size)) {
@@ -208,7 +220,19 @@ function drawInventory() {
     dot.title = status.text;
     dot.setAttribute("aria-hidden", "true");
     button.append(glyph, copy, dot);
-    li.append(button); list.append(li);
+    const card = el("div", null, "asset-line");
+    card.dataset.role = item.role;
+    card.append(button);
+    li.append(card); list.append(li);
+    if (!visiting) {
+      const edit = el("button", "Editar", "asset-edit");
+      edit.type = "button"; edit.dataset.editId = id;
+      edit.setAttribute("aria-label", "Editar " + item.name);
+      edit.setAttribute("aria-haspopup", "dialog");
+      edit.disabled = byId("inventory-new").disabled || state.reading || work.targetLocked();
+      edit.addEventListener("click", () => editRecord(id));
+      card.append(edit);
+    }
     if (item.scope === "catalog") {
       copy.append(el("span", "Somente catálogo", "catalog-scope"));
       const expanded = state.catalogOpen === id;
@@ -221,12 +245,6 @@ function drawInventory() {
       if (expanded) info(fields, [["Plataforma declarada", item.platform], ["Serial declarado", item.serial_declared || "Sem cadastro", "mono"],
         ["Estado operacional", "Desconhecido · sem coleta"]]);
       li.append(fields);
-      if (expanded && !visiting) {
-        const edit = el("button", "Editar equipamento");
-        edit.type = "button";
-        edit.addEventListener("click", () => editor.open(item, state.site));
-        li.append(edit);
-      }
       button.addEventListener("click", () => {
         state.catalogOpen = expanded ? null : id;
         drawInventory();
@@ -241,7 +259,8 @@ function drawInventory() {
       });
     }
   }
-  if (restore) Array.from(list.querySelectorAll("button")).find(button => button.dataset.key === restore)?.focus({preventScroll:true});
+  if (editFocus) editButton(editFocus)?.focus({preventScroll:true});
+  else if (restore) Array.from(list.querySelectorAll("button")).find(button => button.dataset.key === restore)?.focus({preventScroll:true});
   if (!hits.length) list.append(el("li", "Nenhum equipamento atende à busca e aos filtros.", "empty"));
   byId("inv-total").textContent = hits.length === all.length
     ? all.length + (all.length === 1 ? " equipamento" : " equipamentos")
@@ -464,13 +483,34 @@ function refresh() {
   byId("fixture").hidden = !fixture() && s?.evidence_type !== "fixture";
   byId("read").disabled = state.reading || work.locked();
   byId("site-select").disabled = state.reading || work.targetLocked();
+  byId("site-new").disabled = byId("site-select").disabled;
   const problem = state.errors.get(state.selected);
   tell("unit-note", state.reading ? "Lendo a identidade e a configuração…" : problem, Boolean(problem));
   if (state.view === "bancada") drawBench(item, s);
   if (state.view === "mapa") map.render();
   drawInventory();
 }
-async function select(id) {
+function editButton(id) {
+  return [...byId("inventory-rows").querySelectorAll("[data-edit-id]")].find(button => button.dataset.editId === id);
+}
+async function editRecord(id) {
+  if (visiting || state.reading || work.targetLocked()) return;
+  const catalog = state.catalog.find(item => String(item.id) === id);
+  if (catalog) {
+    state.catalogOpen = id;
+    drawInventory();
+  } else if (!await select(id, {metadataOnly:true}) || state.selected !== id) return;
+  // O desenho da lista pode substituir o botão que iniciou a ação.
+  const record = catalog || node();
+  if (String(record?.id) !== id) return;
+  const dialog = byId("inventory-editor");
+  editButton(id)?.focus({preventScroll:true});
+  editor.open(record, state.site);
+  if (dialog.open) dialog.addEventListener("close", () => {
+    if (document.activeElement === document.body) (editButton(id) || byId("inventory-new")).focus({preventScroll:true});
+  }, {once:true});
+}
+async function select(id, {metadataOnly = false} = {}) {
   id = String(id);
   if (state.reading || work.targetLocked()) { tell("unit-note", "Aguarde a operação em andamento antes de trocar de equipamento."); return false; }
   const item = state.nodes.find(n => String(n.id) === id);
@@ -483,8 +523,8 @@ async function select(id) {
     if (!visiting) work.changeTarget();
   }
   refresh();
-  if (visiting) return true;
   const generation = ++state.request;
+  if (visiting || metadataOnly) return true;
   try {
     const response = await request(base());
     if (generation !== state.request || id !== state.selected) return false;
@@ -575,7 +615,6 @@ function closeDrawer(focus = true) {
 }
 
 byId("inventory-new").addEventListener("click", () => { if (!visiting) editor.open(null, state.site); });
-byId("inventory-edit").addEventListener("click", () => { if (!visiting && node()) editor.open(node(), state.site); });
 document.addEventListener("atlas:edit-selected", () => { if (!visiting && node()) editor.open(node(), state.site); });
 byId("open-cli-shortcut").addEventListener("click", () => {
   const item = node();
@@ -683,10 +722,7 @@ async function setSite(id) {
   if (epoch === state.siteEpoch) refresh();
 }
 byId("site-select").addEventListener("change", event => setSite(event.target.value));
-async function start() {
-  updateDrawer(); route();
-  const data = await request("/api/scenario");
-  if (visiting !== (data.mode === "visita")) { location.replace("/"); return; }
+function loadScenario(data) {
   data.nodes ||= [];
   data.catalog = (data.catalog || []).map(item => ({...item, scope:"catalog"}))
     .sort((a,b) => a.name.localeCompare(b.name, "pt-BR", {numeric:true}));
@@ -696,6 +732,13 @@ async function start() {
   control.replaceChildren(...state.sites.map(site => new Option(site.name, site.id)));
   byId("catalog-notice").hidden = !data.catalog_error;
   byId("catalog-notice").textContent = data.catalog_error || "";
+  byId("site-new").hidden = visiting;
+}
+async function start() {
+  updateDrawer(); route();
+  const data = await request("/api/scenario");
+  if (visiting !== (data.mode === "visita")) { location.replace("/"); return; }
+  loadScenario(data);
   document.body.classList.toggle("fixture-mode", fixture());
   byId("env-name").replaceChildren(el("i"), document.createTextNode("Ambiente local"));
   let saved;

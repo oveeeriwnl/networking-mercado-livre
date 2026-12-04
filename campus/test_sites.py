@@ -1,4 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
+import os
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from campus import sites
 
@@ -21,6 +25,22 @@ class SitesTest(unittest.TestCase):
                     {"assignments":{"s1":"outro"}}, {"ip":"192.0.2.9"}, {"sites":[self.data["sites"][0]] * 2}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 sites.parse(self.spec, dict(self.data, **bad))
+
+    def test_parallel_creation_deduplicates_and_keeps_the_other_site(self):
+        spec = sites.parse(self.spec, self.data)
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, CAMPUS_STATE_DIR=root))
+
+        def create_site(name):
+            try:
+                return sites.create(spec, name)
+            except sites.Conflict:
+                return None
+
+        with ThreadPoolExecutor() as workers:
+            created = list(workers.map(create_site, ("Novos enlaces", "novos enlaces", "Site extra")))
+        self.assertEqual(sum(record is None for record in created), 1)
+        self.assertCountEqual([record for record in created if record is not None], sites.registered(spec))
 
     def test_removed_site_does_not_move_target_to_another_site(self):
         assigned = sites.parse(self.spec, {"sites":[self.data["sites"][1]]})

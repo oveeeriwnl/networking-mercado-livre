@@ -7,6 +7,8 @@ import sys
 
 # Recursos gráficos revisados. Uma alteração exige nova inspeção.
 GRAFICOS = {
+    "docs/imagens/atlas-access-01-cml.png": "41cd63d38ed8aa214db5b007bf0cb602ee903cff3441e93ad2b46fb8ff0216cb",
+    "docs/imagens/atlas-campus-demo.png": "b3b5efdac47d8eb019fa8f4da184706355941aa84ebf93ff11608d4590b34cb0",
     "campus/static/atlas-campus.svg": "736c112e55da3d5a3f807d37c51064dc4330dd22b789472fcfba0ea7ebdfcfaf",
     "docs/campus-previa-fixture.png": "d26bac4b05b32618b8bb47e0074d571d6e7db3f3ff2c46648faee234901efc18",
     "docs/campus-mapa.png": "8ab53fb6080d8531e792bc83a1be41c04ca047bdcdef5af3bca56194136c7d41",
@@ -20,6 +22,7 @@ GRAFICOS = {
 }
 FONTES = {".py", ".ps1", ".html", ".css", ".md", ".yml", ".js", ".yang"}
 ESPECIAIS = {".gitignore", ".gitattributes", "requirements.txt", "lab/bootstrap.cfg.in", "lab/gns3/bootstrap.cfg.in",
+             "tests/interactive-cli.test.cjs",
              "noc/requirements.txt", "lab/vpn/Dockerfile", "lab/vpn/libreswan.conf", "lab/vpn/swanctl.conf",
              "lab/vpn/evidencia.txt", "lab/junos/evidencia.txt", "lab/campus/scenario.json",
              "lab/gns3/linux/Atlas-Linux.gns3", "lab/gns3/linux/Atlas-Galpao.gns3", "lab/gns3/linux/init-guest.sh", "lab/gns3/linux/navegador.sh",

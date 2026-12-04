@@ -69,6 +69,52 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual((self.root / "catalog.json").stat().st_mode & 0o777, 0o600)
         self.prior.assert_not_called()
 
+    def test_create_site_reload_and_register_only_consultative(self):
+        url = "/api/sites"
+        original = self.client.get("/api/scenario").json
+        configured = (self.root / "sites.json").read_bytes()
+        self.assertEqual(self.post(url, {"name": "Novo Site"}).status_code, 403)
+        self.login()
+        self.assertEqual(self.post(url, {"name": "Novo Site"}, headers={}).status_code, 403)
+        self.assertEqual(self.post(url, {"name": "Novo Site"}, headers={
+            **self.headers, "Origin": "http://outra-origem"
+        }).status_code, 403)
+        for name in (None, True, "", "  ", "x" * 97, "Linha\nNova"):
+            with self.subTest(name=name):
+                self.assertEqual(self.post(url, {"name": name}).status_code, 400)
+        self.assertEqual(self.post(url, {"name": "Novo Site", "default_site": True}).status_code, 400)
+        self.assertEqual(self.post(url, {"name": " SITE  DE TESTE "}).status_code, 409)
+        self.assertFalse((self.root / "site-registry.json").exists())
+
+        result = self.post(url, {"name": "  Novo S\u00edtio  "})
+        self.assertEqual(result.status_code, 201)
+        site = result.json["site"]
+        self.assertEqual(site["name"], "Novo S\u00edtio")
+        self.assertEqual(self.post(url, {"name": "novo si\u0301tio"}).status_code, 409)
+        current = self.client.get("/api/scenario").json
+        self.assertEqual(current["sites"], original["sites"] + [site])
+        for field in ("nodes", "default_site", "links"):
+            self.assertEqual(current[field], original[field])
+        self.assertEqual(current["catalog"], [])
+        self.assertEqual((self.root / "sites.json").read_bytes(), configured)
+        self.assertEqual((self.root / "site-registry.json").stat().st_mode & 0o777, 0o600)
+
+        form = self.body | {"site": site["id"]}
+        self.assertEqual(self.post("/api/inventory", form | {"ip":"203.0.113.2"}).status_code, 400)
+        enrolled = form | {"ip":"172.31.247.2", "role":"core", "port":22}
+        self.assertEqual(self.post("/api/inventory/core-01", enrolled).status_code, 400)
+        record = self.post("/api/inventory", form)
+        self.assertEqual(record.status_code, 201)
+        self.assertEqual(self.post(f"/api/nodes/{record.json['node']['id']}/read", {}).status_code, 404)
+
+        self.client = self.new_client()
+        self.assertNotIn(site, self.client.get("/api/scenario").json["sites"])
+        self.login()
+        after_restart = self.client.get("/api/scenario").json
+        self.assertEqual(after_restart["sites"], current["sites"])
+        self.assertEqual(after_restart["catalog"], [record.json["node"]])
+        self.prior.assert_not_called()
+
     def test_rename_preserves_transport_and_backups(self):
         self.login()
         url = "/api/nodes/core-01"

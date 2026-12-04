@@ -52,7 +52,7 @@ for (const scenario of browserCases) test(scenario.name, async t => {
   const page = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="noc-token" content="local">' +
     '<script type="module" src="/ensaio.js"></script><body>' + guard + body;
   const files = new Map([["/ensaio.js", new URL(scenario.fixture, pathToFileURL(__filename))]]);
-  for (const name of ["campus", "scene", "topology", "operations", "inspection", "provisioning"]) {
+  for (const name of ["campus", "scene", "topology", "operations", "inspection", "provisioning", "interactive-cli", "inventory-editor"]) {
     files.set("/" + name + ".js", new URL("static/" + name + ".js", campus));
   }
   const server = createServer(async (req, res) => {

@@ -39,6 +39,7 @@
     <aside id="inventario" class="inventory" aria-labelledby="inventory-heading">
       <div class="inventory-heading">
         <h2 id="inventory-heading">Inventário</h2>
+        <button type="button" id="inventory-new" class="inventory-add" aria-label="Cadastrar equipamento" hidden><span aria-hidden="true">+</span> Cadastrar</button>
         <button id="inventory-close" type="button" class="icon-button" aria-label="Recolher inventário" title="Recolher inventário"><svg aria-hidden="true"><use href="#i-list"/></svg></button>
       </div>
       <div class="inventory-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" aria-label="Buscar por nome, IP ou serial" placeholder="Nome, IP ou serial"></div>
@@ -50,10 +51,6 @@
         <label id="inventory-scope-field" hidden>Uso<select id="inventory-scope"><option value="">Todos</option><option value="target">Automação</option><option value="catalog">Somente catálogo</option></select></label>
       </div>
       <p role="status" class="notice" id="catalog-notice" hidden></p>
-      <div id="inventory-edit-actions" class="op-actions" hidden>
-        <button type="button" id="inventory-new">Cadastrar equipamento</button>
-        <button type="button" id="inventory-edit">Editar equipamento</button>
-      </div>
       <ul class="inventory-rows" id="inventory-rows" aria-label="Equipamentos do inventário"></ul>
       <div class="pager" aria-label="Paginação">
         <label>Por página<select id="page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
@@ -66,7 +63,10 @@
     <main id="main" tabindex="-1">
       <div class="context-line">
         <button class="inventory-launch" id="inventory-toggle" type="button" aria-controls="inventario" aria-expanded="true"><svg aria-hidden="true"><use href="#i-list"/></svg>Inventário</button>
-        <label class="site-field">Site <select id="site-select" aria-label="Selecionar site"></select></label>
+        <div class="site-tools">
+          <label class="site-field">Site <select id="site-select" aria-label="Selecionar site"></select></label>
+          <button type="button" id="site-new" class="inventory-add" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> Novo site</button>
+        </div>
         <span class="breadcrumbs"><strong id="view-label">Bancada</strong></span>
       </div>
       <p id="fatal" role="alert" class="notice error" hidden></p>
@@ -109,6 +109,15 @@
       </section>
       {% include 'topology.html' %}
       {% include 'operations.html' %}
+      <dialog id="site-creator" class="op-dialog" aria-labelledby="site-creator-title">
+        <form id="site-create-form">
+          <h2 id="site-creator-title">Novo site</h2>
+          <label for="site-name">Nome do site</label>
+          <input id="site-name" name="name" required maxlength="96" autocomplete="off" autofocus>
+          <p id="site-create-message" role="status"></p>
+          <div class="op-actions"><button type="submit" class="op-primary" id="site-submit">Criar site</button><button type="button" id="site-cancel">Fechar</button></div>
+        </form>
+      </dialog>
       <dialog id="inventory-editor" class="op-dialog" aria-labelledby="inventory-editor-title">
         <form id="inventory-form">
           <h2 id="inventory-editor-title">Cadastrar equipamento</h2>
