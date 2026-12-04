@@ -11,12 +11,13 @@ No Windows, use PowerShell para abrir o WSL existente. Na distribuição Ubuntu,
 ```bash
 git clone https://github.com/oveeeriwnl/networking-mercado-livre.git
 cd networking-mercado-livre
-git checkout --detach c057f3f17e9e5abe57c00c5ffcd3d382c45bea86
-git rev-list --count HEAD
+git checkout --detach fc843606d6b682df6415c77684d12532981719ed
+git rev-parse HEAD
+ls lab/cml/app-day0.sh lab/cml/iniciar-atlas.sh
 python3 -B lab/campus/campus.py check
 ```
 
-O resultado esperado é `8` e confirmação de quatro caixas, três enlaces e seis pontas. A checagem é estática. Para rodar a demonstração local no Chrome do Windows, siga o [perfil Windows](BANCA-WINDOWS.md) com estado próprio e portas livres, e selecione `-Fixture` se usar a CLI sintética. Essa demonstração permite ensaiar a operação do portal sem reserva.
+Confira se o SHA é o mesmo do checkout e se os dois scripts aparecem. A checagem estática deve confirmar quatro caixas, três enlaces e seis pontas. Para rodar a demonstração local no Chrome do Windows, siga o [perfil Windows](BANCA-WINDOWS.md) com estado próprio e portas livres, e selecione `-Fixture` se usar a CLI sintética. Essa demonstração permite ensaiar a operação do portal sem reserva.
 
 No **PowerShell do Windows**, conecte o cliente VPN autorizado e abra no Chrome o host HTTPS fornecido em **Access Details**. Se o painel falhar, teste apenas a porta HTTPS desse host com `Test-NetConnection -ComputerName $cmlHost -Port 443`, onde `$cmlHost` é o host indicado na reserva. Digite as credenciais diretamente nas telas da Cisco. Confirme que a reserva está **Active**, a versão e a janela disponível. A execução de referência usou **CML 2.7.2** e **Cisco IOL L2 IOS XE 17.15.1 fc4**. A disponibilidade de catálogo e a rota dos nós dependem da reserva. [Conexão oficial ao Sandbox](https://developer.cisco.com/docs/sandbox/connection/) · [Notas do CML 2.7](https://developer.cisco.com/docs/modeling-labs/2-7/cml-release-notes/)
 
@@ -68,13 +69,15 @@ base="$HOME/.local/share/atlas-cml"
 mkdir -p "$base"
 git clone https://github.com/oveeeriwnl/networking-mercado-livre.git "$HOME/atlas-cml-src"
 cd "$HOME/atlas-cml-src"
-git checkout --detach c057f3f17e9e5abe57c00c5ffcd3d382c45bea86
+git checkout --detach fc843606d6b682df6415c77684d12532981719ed
+git rev-parse HEAD
+ls lab/cml/app-day0.sh lab/cml/iniciar-atlas.sh
 python3 -m venv "$base/venv"
 "$base/venv/bin/python" -m pip install -r requirements.txt -r noc/requirements.txt
 "$base/venv/bin/python" -B -c 'from campus.app import create_app'
 ```
 
-Ao ler este guia de uma cópia de revisão que já contém os dois scripts de `lab/cml/`, transfira esses arquivos pequenos pelo canal aprovado, ou use os mesmos comandos diretamente no clone publicado conforme [a seção de partida](#4-partida-do-atlas-e-formulário-clássico). Após instalar, retire o cabo NAT no Workbench. Na **APP, como administrador**, confira `ip -4 route show dev eth1` e, se ainda houver lease, limpe somente esse enlace temporário:
+Se o SHA não coincidir ou algum dos scripts não aparecer, corrija o checkout antes de prosseguir. Após instalar, retire o cabo NAT no Workbench. Na **APP, como administrador**, confira `ip -4 route show dev eth1` e, se ainda houver lease, limpe somente esse enlace temporário:
 
 ```sh
 ip -4 route flush dev eth1
@@ -166,7 +169,7 @@ sh lab/cml/iniciar-atlas.sh definir-senha
 sh lab/cml/iniciar-atlas.sh servir
 ```
 
-Se o checkout ainda não contém os scripts do guia, a partida equivalente é:
+Para executar a mesma partida manualmente, sem o lançador de shell:
 
 ```sh
 umask 077
