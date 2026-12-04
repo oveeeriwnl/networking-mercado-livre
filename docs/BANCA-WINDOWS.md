@@ -6,9 +6,9 @@ O operador inicia o Atlas uma vez pelo PowerShell e abre a URL local diretamente
 
 Use a conta Windows que controla a bancada e a distribuição WSL onde o laboratório está preparado. O exemplo usa Ubuntu e duas portas livres, **5261** no Windows e **5262** no backend. Os padrões do script são 5241 e 5256. O lançador exige portas distintas entre 1024 e 65535 e interrompe a partida se encontrar outro serviço na porta pública.
 
-Mantenha um clone em disco local do Windows, por exemplo \`C:\Users\<conta>\atlas-campus\`, para executar o script PowerShell como arquivo local. O WSL também usa esse checkout. O Python WSL e o estado ficam em filesystem Linux. Use uma distribuição com \`systemd --user\` e uma instalação Windows de Python que inclua \`pythonw.exe\`. Os comandos criam um venv Linux quando ele ainda não existe.
+Mantenha um clone em disco local do Windows, por exemplo `C:\Users\<conta>\atlas-campus`, para executar o script PowerShell como arquivo local. O WSL também usa esse checkout. O Python WSL e o estado ficam em filesystem Linux. Use uma distribuição com `systemd --user` e uma instalação Windows de Python que inclua `pythonw.exe`. Os comandos criam um venv Linux quando ele ainda não existe.
 
-\`\`\`powershell
+```powershell
 $distAtlas = 'Ubuntu'
 $checkoutAtlas = (Resolve-Path -LiteralPath "$env:USERPROFILE\atlas-campus").Path
 $baseLinux = (& wsl.exe -d $distAtlas --exec printenv HOME).Trim()

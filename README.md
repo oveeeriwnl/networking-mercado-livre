@@ -1,5 +1,24 @@
 # Atlas Campus · Laboratório Networking Mercado Livre
 
+## Comece pela trilha da banca
+
+**Responsável:** Vinicius Almeida ([oveeeriwnl](https://github.com/oveeeriwnl)).
+
+Para repetir a Parte 1 no IOS, comece com **um IOL L2 autorizado e uma APP no CML**, fixe a chave SSH e abra o formulário no Firefox da APP. O Atlas Campus permite repetir a operação no mesmo tipo de lab com prévia e backup baixável. Para ensaiar a navegação sem a reserva, use a bancada Windows no modo fixture. [Reprodução desde o clone](docs/GUIA-BANCA-CML.md) · [Galeria e índice Cisco](docs/evidencias/cml/README.md) · [Caderno do IOS](docs/EVIDENCIA-ATLAS-CML.md) · [Checklist do PDF](docs/CHECKLIST-PDF.md)
+
+| Critério da Parte 1 | Onde verificar |
+| --- | --- |
+| Funcionalidade e eficiência da automação com frontend | [Operação SSH](switch_ops.py) · [Testes da automação](tests/test_switch.py) |
+| Organização e clareza do backend e do frontend | [Rotas Flask](app.py) · [Formulário](templates/index.html) |
+| Usabilidade do frontend | [Fluxo guiado](docs/GUIA-BANCA-CML.md#5-operação-e-aceite) · [Captura do formulário](docs/formulario.jpg) |
+| VLANs e hostname pelo frontend | [Aplicação e releitura no IOS](docs/evidencias/cml/README.md#01--aplicação-da-configuração) |
+| Salvamento e backup | [NVRAM e download verificado](docs/evidencias/cml/README.md#03--salvamento-remoto) |
+| Validação e alertas | [VLAN 20 sem escrita](docs/evidencias/cml/README.md#validação-somente-leitura) · [Teste do formulário](tests/test_web.py) |
+| Git e commits significativos | `git log --oneline --reverse` mostra os marcos em um clone |
+| Qualidade do README | [Instalação](#começar-por-um-clone-limpo) · [Passos Cisco e falhas](docs/GUIA-BANCA-CML.md) |
+
+**Parte 2.** O [plano IPsec FortiGate e Palo Alto](docs/PLANO_VPN_IPSEC.md) é a entrega obrigatória. O [script de conectividade](lab/vpn/ensaio.py) é opcional. O [ensaio funcional com strongSwan e Libreswan](docs/EVIDENCIA-VPN.md) é evidência de uma alternativa, e o cenário com os firewalls comerciais segue sem execução.
+
 No Windows, ative o **perfil de bancada local** uma vez para abrir `http://127.0.0.1:5241/#bancada` diretamente no navegador desta conta. O Atlas usa a identidade do processo Windows para abrir a sessão, inclusive no Chrome anônimo. A chave de automação e a chave de host conferida ficam no backend. O perfil por convite continua disponível para instalações que o utilizam. [Bancada local Windows](docs/BANCA-WINDOWS.md) · [Entrada por convite](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
 
 Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. No perfil sem matrícula, os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A execução do cenário Cisco completo requer mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)

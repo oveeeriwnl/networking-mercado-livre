@@ -4,6 +4,8 @@
 
 A banca pode operar S1 e S2 no Galpão de laboratório. Em S1, o Atlas configurou três VLANs por NETCONF/SSH e o console do convidado confirmou os nomes, inclusive a cedilha. O hostname observado foi `ML-S1` antes e depois. O teste confirmou backup e persistência após reiniciar o **Atlas**. A evidência de GNS3 identifica os convidados como Linux. [Como abrir a bancada](BANCA.md) · [Registro desta execução](ENSAIO-GALPAO.md)
 
+Para reproduzir desde o clone, use o [guia Windows/WSL e Cisco DevNet CML](GUIA-BANCA-CML.md). A [galeria Cisco](evidencias/cml/README.md) relaciona cada ação, a prova independente e o limite do ensaio. A trilha de um IOL L2 comprova o caminho Cisco em CML. A execução com IOS em GNS3 ou Packet Tracer, prevista na p. 6, mantém aceite próprio.
+
 ## Como ler a contagem
 
 A conferência das seis páginas encontrou **59 marcadores impressos**. Por página são 0, 9, 18, 8, 22 e 2. Cada marcador e submarcador tem sua referência abaixo. Nas colunas de evidência, os números junto a “S1 Linux” indicam os prefixos dos arquivos no índice do ZIP. O relato no Git organiza os mesmos eventos em etapas. O último da p. 4 continua na p. 5 e conta uma vez. A contagem foi reconferida no original de seis páginas (SHA-256 `61d4b1f15abf93c89335a3fc89e6c8e644fe8fdf0296e05f02ff9bf01e98b35f`). O último da p. 6 reúne duas condições com resultados diferentes. Por isso, 6.02a trata do bônus VPN e 6.02b trata do ambiente da Parte 1. As 60 condições desses marcadores somam-se a quatro linhas de prosa identificadas por P (capa, objetivo geral, requisito introdutório da Parte 1 e requisito introdutório da Parte 2). O total é **64 linhas**. Repetições do enunciado em entregáveis e critérios conservam sua própria linha.

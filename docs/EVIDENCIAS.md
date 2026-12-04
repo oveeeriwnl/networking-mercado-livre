@@ -43,7 +43,7 @@ Permanecem pendentes o acesso SSH a um IOS L2 autorizado e a comprovação de ho
 
 ## Capturas no navegador Windows
 
-O formulário do processo real foi aberto na porta 5188. O ciclo abaixo ocorreu no navegador integrado do Codex, no Windows conectado, com `tests.demo_fixture` em processo separado na porta 5190. O operador clicou em aplicar, repetiu com delta vazio, editou apenas o campo da VLAN 20, validou, restaurou o campo e validou novamente. O cabeçalho de cada captura de resultado identifica a CLI simulada.
+O formulário do processo real foi aberto na porta 5188. O ciclo abaixo ocorreu no navegador do Windows conectado, com `tests.demo_fixture` em processo separado na porta 5190. O operador clicou em aplicar, repetiu com delta vazio, editou apenas o campo da VLAN 20, validou, restaurou o campo e validou novamente. O cabeçalho de cada captura de resultado identifica a CLI simulada.
 
 ![Formulário do serviço Flask real, antes de enviar](formulario.jpg)
 

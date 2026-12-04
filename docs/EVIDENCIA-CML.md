@@ -1,6 +1,6 @@
 # Ensaio do formulário clássico no Cisco CML
 
-O ensaio de 4 de dezembro de 2026 usou um Cisco IOS XE Linux L2 17.15.1 RELEASE fc4 em CML 2.7.2. O navegador Firefox e o Flask/Netmiko rodaram no Desktop Alpine da mesma topologia isolada. A console nativa confirmou a imagem. A estação APP recebeu duas respostas de ping e abriu a sessão SSH após conferir a chave de host pelo console com a console. A CLI mostrou privilégio 15 e ausência das VLANs 10, 20 e 50 antes da operação.
+O ensaio de 4 de dezembro de 2026 usou um Cisco IOS XE Linux L2 17.15.1 RELEASE fc4 em CML 2.7.2. O navegador Firefox e o Flask/Netmiko rodaram no Desktop Alpine da mesma topologia isolada. A console nativa confirmou a imagem. A estação APP recebeu duas respostas de ping e abriu a sessão SSH após conferir a chave de host pelo console. A CLI mostrou privilégio 15 e ausência das VLANs 10, 20 e 50 antes da operação.
 
 | Passo | Evidência observada |
 | --- | --- |
