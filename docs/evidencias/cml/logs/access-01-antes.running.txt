@@ -1,0 +1,122 @@
+!
+! Last configuration change at 05:17:00 UTC Fri Dec 4 2026
+!
+version 17.15
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname ACCESS-01
+!
+boot-start-marker
+boot-end-marker
+!
+!
+no aaa new-model
+!
+!
+!
+!
+!
+!
+!
+!         
+!
+!
+!
+!
+!
+ip audit notify log
+ip audit po max-events 100
+no ip domain lookup
+ip domain name atlas.lab
+ip cef
+login on-success log
+no ipv6 cef
+!
+!
+!
+!
+!
+!
+!
+vtp mode transparent
+!
+!
+!         
+!
+memory free low-watermark processor 79593
+!
+!
+spanning-tree mode rapid-pvst
+spanning-tree extend system-id
+!
+username atlas-lab privilege 15 secret 9 [OCULTO]
+username mlops privilege 15 secret 9 [OCULTO]
+!
+vlan internal allocation policy ascending
+!
+vlan 99
+ name GERENCIA_OOB
+!
+vlan 901
+ name CAMPUS_TRANSITO
+!
+!
+!
+!         
+!
+interface Ethernet0/0
+ description GERENCIA_OOB
+ switchport access vlan 99
+ switchport mode access
+!
+interface Ethernet0/1
+ description ENLACE_DE_DADOS
+ switchport trunk allowed vlan 10,20,50,901
+!
+interface Ethernet0/2
+!
+interface Ethernet0/3
+!
+interface Vlan99
+ ip address 172.31.247.3 255.255.255.240
+ no ip proxy-arp
+!
+interface Vlan901
+ ip address 10.247.1.2 255.255.255.248
+ no ip proxy-arp
+ ip access-group CAMPUS-DADOS-IN in
+!         
+ip forward-protocol nd
+!
+!
+no ip http server
+no ip http secure-server
+ip ssh bulk-mode 131072
+ip route 10.247.255.1 255.255.255.255 10.247.1.4
+!
+ip access-list standard ATLAS-APP
+ 10 permit 172.31.247.1
+!
+ip access-list extended CAMPUS-DADOS-IN
+ 10 deny ip 172.31.247.0 0.0.0.15 any
+ 20 deny ip any 172.31.247.0 0.0.0.15
+ 30 permit ip any any
+no logging btrace
+!
+!
+!
+control-plane
+!
+!
+!         
+line con 0
+ logging synchronous
+line aux 0
+line vty 0 4
+ access-class ATLAS-APP in
+ login local
+ transport input ssh
+!
+!
+end
