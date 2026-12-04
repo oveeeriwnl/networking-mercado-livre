@@ -37,9 +37,9 @@ python -B -m unittest discover -s tests -v
 
 A saída esperada contém `test_aceitacao_http_com_cli_simulada ... ok`, cinco acessos locais e `OK` ao final. Se a importação de Flask falhar, confira `python -m pip show Flask` na mesma venv. Se a comparação de uma linha falhar, o teste identifica a linha esperada e a tabela recebida. Consulte `tests/test_web.py` para o ciclo HTTP e `tests/test_switch.py` para a CLI e as falhas simuladas.
 
-## Aceitação no switch
+## O que foi validado no Cisco IOS
 
-Permanecem pendentes o acesso SSH a um IOS L2 autorizado e a comprovação de hostname, nomes de VLAN, persistência e backup nesse equipamento. Em particular, a leitura de `VLAN_SEGURANÇA` acima veio da fixture. A suíte também simulou um equipamento que retorna `VLAN_SEGURANCA` e verificou que a aplicação exibe a divergência e interrompe o save. O comportamento do `Ç` na imagem selecionada precisa de leitura direta no NOS.
+Esta página registra os ensaios com CLI simulada. O formulário clássico e o Atlas também foram testados separadamente em Cisco IOS no CML. Veja o [ensaio do formulário clássico](EVIDENCIA-CML.md), o [índice de evidências do Atlas](evidencias/cml/README.md) e o [checklist do PDF](CHECKLIST-PDF.md#resultado-da-parte-1) para os resultados e as ressalvas. O `Ç` mostrado acima veio da fixture; no IOS do CML, a leitura observada foi `VLAN_SEGURANCA`.
 
 ## Capturas no navegador Windows
 
@@ -55,4 +55,4 @@ Para repetir no Bash WSL com a venv ativa, rode `python -m tests.demo_fixture` e
 
 O teste `tests.test_switch.TestDriverIOS.test_driver_real_sobre_canal_em_memoria` exercitou o driver Cisco IOS do Netmiko 4.6.0 em canal local sintético, incluindo troca de prompt e envio de `Ç` (bytes UTF-8 `c3 87`). Esse ensaio não negociou SSH e não executou software da Cisco.
 
-O teste de arquivo executado no WSL confirmou o caminho relativo à home, diretório 0700, arquivo 0600 e mapa de VLANs relido. O Netmiko emitiu um aviso de depreciação de DSA ao importar um driver de outro fabricante. O ensaio Cisco passou.
+O teste de arquivo executado no WSL confirmou o caminho relativo à home, diretório 0700, arquivo 0600 e mapa de VLANs relido. O Netmiko emitiu um aviso de depreciação de DSA ao importar um driver de outro fabricante.
