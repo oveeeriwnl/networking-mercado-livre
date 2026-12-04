@@ -10,14 +10,16 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 
-from . import archive, catalog, demo_device, ios, settings, sites
+from . import archive, catalog, demo_device, inventory, ios, settings, sites
 
 PUBLIC_SNAPSHOT = ("hostname", "serial", "interfaces", "vlans", "neighbors", "revision",
                    "discovery", "switchport_discovery", "platform", "model_observed", "version", "transport", "evidence_type",
                    "profile", "capabilities", "rpc", "netconf_session_id")
 
 
-def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=False, bench_sessions=None):
+def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=False, bench_sessions=None, local_visit=False):
+    if local_visit and not (integrated and bench_sessions is not None):
+        raise settings.SetupError("A visita local requer a banca integrada em loopback.")
     if sum(bool(mode) for mode in (fixture, linux, integrated)) > 1:
         raise settings.SetupError("Escolha apenas um perfil de execução do Atlas.")
     if integrated and ios._connect is demo_device.connect:
@@ -34,11 +36,12 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
                       SESSION_COOKIE_NAME="ml_campus_fixture" if fixture else "ml_campus", SESSION_COOKIE_SAMESITE="Strict")
     if bench_sessions is not None:
         from .bench_session import install_routes
-        install_routes(app, bench_sessions, start_on_bench=integrated)
+        install_routes(app, bench_sessions, start_on_bench=integrated, local_visit=local_visit)
         app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
         app.config["SESSION_REFRESH_EACH_REQUEST"] = False
     operator = settings.operator_code() if bench_sessions is None else None
     linux_ids = frozenset()
+    inventory_networks = {}
     faults = (ios.IOSFault,)
     if linux or integrated:
         from . import linux_driver
@@ -54,15 +57,32 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
                       or os.environ.get("NOC_MANIFEST") else dict(nodes=[], links=[], sites=[]))
         linux_ids = frozenset(n["id"] for n in linux_spec["nodes"])
         configured = sites.load(linux_spec)
-        spec = sites.integrated(settings.scenario(), configured) if integrated else configured
+        if linux_ids:
+            inventory_networks.update({n["site"]: linux_spec["mgmt"]["subnet"] for n in configured["nodes"] if n.get("site")})
+        if integrated:
+            cisco = settings.scenario()
+            inventory_networks["site-demo"] = cisco["mgmt"]["subnet"]
+            spec = sites.integrated(cisco, configured)
+        else:
+            spec = configured
     else:
         spec = sites.load(settings.scenario(fixture=fixture))
+        inventory_networks.update({n["site"]: spec["mgmt"]["subnet"] for n in spec["nodes"] if n.get("site")})
     nodes = {node["id"]: node for node in spec["nodes"]}
     cache = {}
     previews = {}
     failed_unlocks = deque(maxlen=12)
     state_lock = threading.RLock()
     device_locks = {key: threading.Lock() for key in nodes}
+
+    terminal_manager = None
+    terminal_ids = frozenset(filter(None, os.environ.get("CAMPUS_TERMINAL_IOS_IDS", "").split(",")))
+    if terminal_ids:
+        if bench_sessions is None or not integrated or not terminal_ids <= settings.ROLES.keys():
+            raise settings.SetupError("O terminal interativo exige a bancada local integrada e IDs Cisco aprovados.")
+        from . import terminal
+        terminal_manager = terminal.TerminalManager()
+
 
     @app.before_request
     def guard():
@@ -193,9 +213,11 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
         with state_lock:
             last = cache.get(key, {})
             snap = last.get("snapshot") or {}
-            return dict(node, status=last.get("status", "declarado"), observed_at=last.get("observed_at"),
+            return dict(inventory.presentation(node), status=last.get("status", "declarado"), observed_at=last.get("observed_at"),
                         serial=snap.get("serial"), serial_declared=declared, enrollment=enrollment,
-                        observed_hostname=snap.get("hostname"), transport=node.get("transport", "SSH / Netmiko"))
+                        observed_hostname=snap.get("hostname"),
+                        interactive_cli=key in terminal_ids and enrollment == "enrolled",
+                        transport=node.get("transport", "SSH / Netmiko"))
 
     def stamp():
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -217,20 +239,69 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
             cache[key] = dict(snapshot=public, status="online", observed_at=public["observed_at"])
         return public
 
+    # A projeção pública deriva do desenho versionado; matrículas e coletas ficam na área do operador.
+    visit_spec = sites.visitor_scenario() if local_visit else None
+
     @app.get("/")
     def index():
-        if bench_sessions is not None and not bench_sessions.status()["authorized"]:
+        guest = bench_sessions is not None and not bench_sessions.status()["authorized"]
+        if guest and not local_visit:
             return redirect(url_for("bench_login_page"))
         if "nonce" not in session:
             session["nonce"] = secrets.token_urlsafe(32)
-        return render_template("index.html", csrf_token=session["nonce"])
+        return render_template("index.html", csrf_token=session["nonce"], visitor=guest)
 
     @app.get("/api/scenario")
     def get_scenario():
-        catalog_records, catalog_error = catalog.load(spec["nodes"])
+        if local_visit and not bench_sessions.status()["authorized"]:
+            return jsonify(visit_spec)
+        catalog_records, catalog_error = catalog.load([inventory.presentation(n) for n in nodes.values()])
         return jsonify(**{**spec, "nodes": [public_node(k) for k in nodes],
                           "catalog": catalog_records, "catalog_error": catalog_error,
                           "mode": "integrado" if integrated else "linux" if linux else "fixture" if fixture else "lab"})
+
+    @app.post("/api/inventory")
+    @app.post("/api/inventory/<key>")
+    def change_inventory(key=None):
+        authorized()
+        body = data_fields(inventory.FIELDS, inventory.FIELDS)
+        valid_sites = {row["id"] for row in spec.get("sites", [])}
+        try:
+            record = inventory.change(body, nodes, valid_sites, inventory_networks, key)
+        except KeyError:
+            abort(404, description="Equipamento fora do inventário.")
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, OSError):
+                abort(409, description="Confira o arquivo privado do inventário.")
+            abort(400, description=str(exc))
+        return jsonify(node=public_node(key) if key in nodes else record), 201 if key is None else 200
+
+    @app.post("/api/inventory/<key>/ssh")
+    def update_inventory_ssh(key):
+        authorized()
+        node = get_node(key)
+        if not integrated or key in linux_ids:
+            abort(404, description="Matrícula por senha disponível somente para o IOS do laboratório.")
+        body = data_fields({"username", "password"}, {"username", "password"})
+        if any(not isinstance(value, str) for value in body.values()):
+            abort(400, description="Confira o usuário SSH e a nova senha.")
+        try:
+            with device_locks[key]:
+                inventory.update_ssh(node, body, settings.ios_state_dir())
+                if terminal_manager is not None and key in terminal_ids:
+                    terminal_manager.invalidate(key)
+                with state_lock:
+                    cache.pop(key, None)
+                    obsolete = [token for token, value in previews.items() if value[2] == key]
+                    for token in obsolete:
+                        del previews[token]
+        except settings.SetupError:
+            raise
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        except OSError:
+            abort(409, description="Confira os arquivos privados da matrícula.")
+        return jsonify(ok=True)
 
     @app.get("/api/nodes/<key>")
     def node_details(key):
@@ -280,26 +351,82 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
             result = ios.console(target, "running")
         return jsonify(**result, source=result["command"], simulated=fixture)
 
+    @app.post("/api/nodes/<key>/save")
+    def save_running(key):
+        authorized()
+        node = get_node(key)
+        if key in linux_ids:
+            abort(404, description="Esta ação usa a NVRAM de um IOS cadastrado.")
+        revision = data_fields({"revision"}, {"revision"})["revision"]
+        with device_locks[key]:
+            with state_lock:
+                observed = cache.get(key, {}).get("snapshot") or {}
+                if not isinstance(revision, str) or observed.get("revision") != revision:
+                    abort(409, description="Leia o equipamento antes de confirmar o salvamento.")
+            return jsonify(ios.save_running(resolve(node), revision))
+
+    @app.post("/api/nodes/<key>/terminal")
+    def device_terminal(key):
+        authorized()
+        node = get_node(key)
+        if terminal_manager is None or key not in terminal_ids:
+            abort(404, description="Esta caixa usa a CLI de consulta.")
+        body = data_fields({"action", "terminal", "input"}, {"action"})
+        action = body["action"]
+        owner = session["nonce"]
+        if action == "open" and body.keys() == {"action"}:
+            try:
+                target = resolve(node)
+                result = terminal_manager.open(owner, target)
+                return jsonify(terminal=result["terminal_id"], output=result["output"], active=not result["closed"],
+                               input_blocked=result["input_blocked"])
+            except terminal.TerminalError as exc:
+                abort(exc.status_code, description=exc.message)
+        session_id = body.get("terminal")
+        if not isinstance(session_id, str) or not 20 <= len(session_id) <= 128 or not session_id.isascii():
+            abort(400, description="Sessão de terminal inválida.")
+        try:
+            if action == "close" and body.keys() == {"action", "terminal"}:
+                terminal_manager.close(owner, key, session_id)
+                return jsonify(output="", active=False)
+            if action != "exchange" or body.keys() - {"action", "terminal", "input"}:
+                abort(400, description="Informe uma ação de terminal válida.")
+            text = body.get("input", "")
+            if not isinstance(text, str) or len(text) > 4096:
+                abort(400, description="Entrada de terminal inválida.")
+            if text:
+                terminal_manager.send(owner, key, session_id, text)
+                with state_lock:
+                    cache.pop(key, None)
+                    obsolete = [token for token, value in previews.items() if value[2] == key]
+                    for token in obsolete:
+                        del previews[token]
+            result = terminal_manager.poll(owner, key, session_id)
+            return jsonify(output=result["output"], active=not result["closed"], input_blocked=result["input_blocked"])
+        except terminal.TerminalError as exc:
+            abort(exc.status_code, description=exc.message)
+
     @app.post("/api/nodes/<key>/validate")
     @app.post("/api/nodes/<key>/preview")
     def preview(key):
         op = desired()
-        target = resolve(get_node(key))
+        node = get_node(key)
         driver, _ = backend(key)
         with device_locks[key]:
+            target = resolve(node)
             plan = driver.prepare(target, op)
-        outward = {k: plan[k] for k in ("revision", "patch", "rows", "hostname", "serial", "rpc", "netconf_session_id") if k in plan}
-        if request.path.endswith("/preview"):
-            token = secrets.token_urlsafe(32)
-            with state_lock:
-                now = time.monotonic()
-                expired = [k for k, v in previews.items() if v[0] < now or v[1:3] == (session["nonce"], key)]
-                for old in expired:
-                    del previews[old]
-                if len(previews) >= 512:
-                    abort(429, description="Há muitas prévias pendentes. Aguarde a expiração.")
-                previews[token] = (now + 300, session["nonce"], key, op, plan["revision"])
-            outward.update(token=token, expires_in=300)
+            outward = {k: plan[k] for k in ("revision", "observed_revision", "observed_at", "patch", "rows", "hostname", "serial", "rpc", "netconf_session_id") if k in plan}
+            if request.path.endswith("/preview"):
+                token = secrets.token_urlsafe(32)
+                with state_lock:
+                    now = time.monotonic()
+                    expired = [k for k, v in previews.items() if v[0] < now or v[1:3] == (session["nonce"], key)]
+                    for old in expired:
+                        del previews[old]
+                    if len(previews) >= 512:
+                        abort(429, description="Há muitas prévias pendentes. Aguarde a expiração.")
+                    previews[token] = (now + 300, session["nonce"], key, op, plan["revision"])
+                outward.update(token=token, expires_in=300)
         return jsonify(outward)
 
     @app.post("/api/nodes/<key>/apply")
@@ -310,16 +437,15 @@ def create_app(fixture=False, local_sessions=None, *, linux=False, integrated=Fa
         token = payload["token"]
         if not isinstance(token, str) or len(token) > 80 or type(payload["save"]) is not bool:
             abort(400, description="Confirme uma prévia válida e escolha se deseja salvar.")
-        with state_lock:
-            plan = previews.get(token)
-            if not plan or plan[0] <= time.monotonic() or plan[1:3] != (session["nonce"], key):
-                abort(409, description="Prévia expirada ou de outra caixa. Releia e gere outra.")
-            del previews[token]
-        target = resolve(node)
         driver, _ = backend(key)
         with device_locks[key]:
             with state_lock:
+                plan = previews.get(token)
+                if not plan or plan[0] <= time.monotonic() or plan[1:3] != (session["nonce"], key):
+                    abort(409, description="Prévia expirada ou de outra caixa. Releia e gere outra.")
+                del previews[token]
                 cache.pop(key, None)
+            target = resolve(node)
             result = driver.apply(target, plan[3], plan[4], save=payload["save"])
         return jsonify({k: result[k] for k in ("status", "message", "rows", "patch", "hostname", "serial",
                                                "revision", "saved", "persistence", "details", "rpc", "netconf_session_id", "evidence_type") if k in result})

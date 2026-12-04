@@ -27,6 +27,7 @@ async function findChrome() {
 }
 
 const browserCases = [
+  {name:"Visita local abre o mapa declarado e preserva a entrada privada", fixture:"visitor.browser.fixture.js", view:"backups"},
   {name:"Interfaces lidas mantêm identidade, estado e trecho privado no Chrome", fixture:"interface.browser.fixture.js", view:"bancada", realFrames:true},
   {name:"Galpões homônimos descartam prévia atrasada e restringem o backup ao alvo vigente", fixture:"sites.race.browser.fixture.js", view:"configuracao"},
   {name:"Atlas libera a leitura global e descarta running privado recebido tarde", fixture:"operations.browser.fixture.js", view:"configuracao"},

@@ -53,6 +53,20 @@ def load(spec):
         raise settings.SetupError(f"Confira sites.json ({exc}).") from None
 
 
+def visitor_scenario():
+    # O desenho distribuído com o projeto independe de ajustes de GNS3 e de matrículas.
+    from lab.campus.campus import read
+    design = read(gns3_enabled=False)
+    nodes = [{field: node[field] for field in ("id", "name", "role", "platform", "ip")}
+             for node in design["nodes"]]
+    links = [{field: link[field] for field in ("a", "a_port", "b", "b_port")}
+             for link in design["links"]]
+    return dict(name="Visita ao Site Demo", mode="visita", default_site="site-demo",
+                sites=[dict(id="site-demo", name="Site Demo Cisco")],
+                nodes=[dict(node, site="site-demo", profile="cisco-ios") for node in nodes],
+                links=links, loopback={k: design["loopback"][k] for k in ("node", "interface", "prefix")})
+
+
 def integrated(cisco, previously_configured):
     """Adiciona o site de apresentação sem alterar os IDs e as atribuições dos outros sites."""
     demo_id = "site-demo"

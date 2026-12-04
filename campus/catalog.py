@@ -7,7 +7,7 @@ from . import settings
 
 
 REQUIRED = {"id", "name", "ip", "role", "platform"}
-OPTIONAL = {"serial_declared", "site"}
+OPTIONAL = {"serial_declared", "site", "port"}
 
 
 def _field(record, key, limit):
@@ -48,8 +48,11 @@ def parse(text, nodes):
             site = _field(record, "site", 64) if "site" in record else None
             if site and not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", site):
                 raise ValueError("id de localidade inválido")
+            port = record.get("port", 22)
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise ValueError("porta inválida")
             result.append({
-                "site": site, "id": "catalog:" + key, "name": name, "ip": address,
+                "site": site, "id": "catalog:" + key, "name": name, "ip": address, "port": port,
                 "role": _field(record, "role", 40), "platform": _field(record, "platform", 80),
                 "serial_declared": _field(record, "serial_declared", 72) if "serial_declared" in record else None,
             })

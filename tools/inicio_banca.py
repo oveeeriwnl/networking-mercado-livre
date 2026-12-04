@@ -16,7 +16,7 @@ from campus.bench_session import write_new
 FIELDS = ("CAMPUS_STATE_DIR", "CAMPUS_IOS_STATE_DIR", "CAMPUS_LINUX_MANIFEST",
           "NOC_MANIFEST", "NOC_MGMT_CIDR", "CAMPUS_LINUX_RUNTIME", "CAMPUS_GNS3_PROFILE",
           "CAMPUS_GNS3_MGMT", "CAMPUS_GNS3_SWITCH_PORTS", "CAMPUS_GNS3_ROUTER_PORTS",
-          "CAMPUS_GNS3_TRUNK")
+          "CAMPUS_GNS3_TRUNK", "CAMPUS_VISITA_LOCAL", "CAMPUS_TERMINAL_IOS_IDS")
 
 
 class LaunchError(ValueError):
@@ -25,6 +25,8 @@ class LaunchError(ValueError):
 
 def runtime_env(source):
     result = {k: source[k] for k in FIELDS if source.get(k)}
+    if result.get("CAMPUS_VISITA_LOCAL", "0") not in ("0", "1"):
+        raise LaunchError("CAMPUS_VISITA_LOCAL aceita 0 ou 1.")
     for key, value in result.items():
         if (not isinstance(value, str) or len(value) > 4096 or not value.isprintable()
                 or (key.endswith(("_DIR", "_MANIFEST")) and
@@ -91,8 +93,10 @@ def active_env(port, root, info, sockets):
     return env
 
 
-def configure(port, root, info, sockets, profile):
+def configure(port, root, info, sockets, profile, *, local_visit=False):
     env = runtime_env(os.environ)
+    if local_visit:
+        env["CAMPUS_VISITA_LOCAL"] = "1"
     env["CAMPUS_STATE_DIR"] = str(root)
     if info["LoadState"] != "not-found" or sockets:
         active = active_env(port, root, info, sockets)
@@ -120,7 +124,7 @@ def load_profile(profile, root):
     return env
 
 
-def execute(action, port):
+def execute(action, port, *, local_visit=False):
     if not 1 <= port <= 65535:
         raise LaunchError("Porta inválida.")
     root = settings.state_dir()
@@ -129,15 +133,19 @@ def execute(action, port):
     dirfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(dirfd, fcntl.LOCK_EX)
-        if action == "conferir":
-            load_profile(profile, root)
+        if action == "conferir" or (action == "preparar" and local_visit and profile.exists()):
+            env = load_profile(profile, root)
+            if local_visit and env.get("CAMPUS_VISITA_LOCAL") != "1":
+                raise LaunchError("O perfil existente não habilita visita local. Use outro estado e porta para o teste.")
             return
         info = unit_info(unit)
         sockets = listeners(port)
         if action == "preparar":
-            configure(port, root, info, sockets, profile)
+            configure(port, root, info, sockets, profile, local_visit=local_visit)
             return
         env = load_profile(profile, root)
+        if local_visit and env.get("CAMPUS_VISITA_LOCAL") != "1":
+            raise LaunchError("O perfil existente não habilita visita local.")
         if info["LoadState"] != "not-found" or sockets:
             if active_env(port, root, info, sockets) != env:
                 raise LaunchError("Manifesto ou perfil da unidade ativa diverge do preparo; serviço preservado.")
@@ -178,9 +186,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("acao", choices=("preparar", "conferir", "garantir"))
     cli.add_argument("--porta", type=int, required=True)
+    cli.add_argument("--visita-local", action="store_true", help="exige o perfil de visita local na unidade integrada")
     args = cli.parse_args()
     try:
-        execute(args.acao, args.porta)
+        execute(args.acao, args.porta, local_visit=args.visita_local)
     except (LaunchError, settings.SetupError) as exc:
         cli.exit(1, f"{exc}\n")
     except (OSError, subprocess.SubprocessError, ValueError):

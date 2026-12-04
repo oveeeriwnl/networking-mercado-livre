@@ -1,6 +1,8 @@
-﻿[CmdletBinding()]
+﻿[CmdletBinding(DefaultParameterSetName="Operador")]
 param(
-    [Parameter(Mandatory=$true)][string]$EstadoLinux,
+    [Parameter(Mandatory=$true, ParameterSetName="Operador")]
+    [Parameter(ParameterSetName="Visita")][string]$EstadoLinux,
+    [Parameter(Mandatory=$true, ParameterSetName="Visita")][switch]$VisitaLocal,
     [string]$Distribuicao = "Ubuntu",
     [string]$PythonLinux = "python3",
     [ValidateRange(1,65535)][int]$Porta = 5241,
@@ -12,19 +14,38 @@ param(
 )
 $ErrorActionPreference = "Stop"
 trap {
-    if ($MensagemDeErro -and -not $SomenteArquivo) {
+    if ($MensagemDeErro -and -not $SomenteArquivo -and -not $VisitaLocal) {
         Add-Type -AssemblyName System.Windows.Forms
         [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, "Abrir Atlas Banca")
     }
     throw $_.Exception
 }
 # Os parâmetros persistidos no atalho são somente caminhos, porta e distribuição.
-if ($Distribuicao -notmatch '^[A-Za-z0-9._-]+$' -or
-    $EstadoLinux -notmatch '^/[A-Za-z0-9._/-]+$' -or
-    $PythonLinux -notmatch '^(python3|/[A-Za-z0-9._/-]+)$') {
-    throw "Use a distribuição e caminhos Linux absolutos da instalação local."
-}
 $repo = (Get-Item -LiteralPath $PSScriptRoot).Parent.FullName
+if ($Distribuicao -notmatch '^[A-Za-z0-9._-]+$') { throw "Nome de distribuição inválido." }
+$linuxPathPattern = '^/[A-Za-z0-9._/-]+$'
+$visitFlag = @()
+if ($VisitaLocal) {
+    if ($InstalarAtalho -or $DiretorioAtalho -or $SomenteArquivo -or $MensagemDeErro) {
+        throw "VisitaLocal inicia apenas o servidor do site declarado."
+    }
+    $InicioIntegrado = $true
+    $visitFlag = @('--visita-local')
+    $linuxPathPattern = '^/[A-Za-z0-9._ /-]+$'
+    if (-not $EstadoLinux) {
+        $accountDir = & wsl.exe -d $Distribuicao --cd '~' --exec pwd -P
+        if ($LASTEXITCODE -ne 0 -or @($accountDir).Count -ne 1) { throw "Conta WSL indisponível." }
+        $EstadoLinux = "$accountDir/.local/state/atlas-visita-$Porta"
+    }
+    if (-not $PSBoundParameters.ContainsKey('PythonLinux')) {
+        $linuxRepo = & wsl.exe -d $Distribuicao --cd $repo --exec pwd -P
+        if ($LASTEXITCODE -ne 0 -or @($linuxRepo).Count -ne 1) { throw "Clone indisponível no WSL." }
+        $PythonLinux = "$linuxRepo/.venv/bin/python"
+    }
+}
+if ($EstadoLinux -notmatch $linuxPathPattern -or ($PythonLinux -ne 'python3' -and $PythonLinux -notmatch $linuxPathPattern)) {
+    throw "Use caminhos Linux absolutos da instalação local."
+}
 if ($DiretorioAtalho -and -not $InstalarAtalho) { throw "DiretorioAtalho se aplica ao preparo do atalho." }
 if ($InstalarAtalho) {
     if ($InicioIntegrado) {
@@ -60,7 +81,11 @@ if ($InicioIntegrado) {
             throw "A porta escolhida está ocupada no Windows por outro serviço. Escolha uma porta livre."
         }
     }
-    & wsl.exe -d $Distribuicao --cd $repo --exec env "CAMPUS_STATE_DIR=$EstadoLinux" $PythonLinux -B -m tools.inicio_banca garantir --porta $Porta
+    if ($VisitaLocal) {
+        & wsl.exe -d $Distribuicao --cd $repo --exec env "CAMPUS_STATE_DIR=$EstadoLinux" $PythonLinux -B -m tools.inicio_banca preparar --porta $Porta @visitFlag
+        if ($LASTEXITCODE -ne 0) { throw "Confira o venv, estado privado e a disponibilidade desta porta para visita local." }
+    }
+    & wsl.exe -d $Distribuicao --cd $repo --exec env "CAMPUS_STATE_DIR=$EstadoLinux" $PythonLinux -B -m tools.inicio_banca garantir --porta $Porta @visitFlag
     if ($LASTEXITCODE -ne 0) { throw "A unidade, porta ou cadastro divergem do perfil integrado. Confira o preparo antes de tentar novamente." }
     # Só emitir o convite depois que a origem Windows responder diretamente como bancada.
     Add-Type -AssemblyName System.Net.Http
@@ -76,6 +101,10 @@ if ($InicioIntegrado) {
                 $body = $http.GetStringAsync("http://127.0.0.1:$Porta/api/session").GetAwaiter().GetResult()
                 $envelope = ConvertFrom-Json $body
                 if ($envelope.mode -ne 'banca' -or $envelope.authorized -ne $false) { break }
+                if ($VisitaLocal) {
+                    $design = ConvertFrom-Json $http.GetStringAsync("http://127.0.0.1:$Porta/api/scenario").GetAwaiter().GetResult()
+                    if ($design.mode -ne 'visita' -or $design.default_site -ne 'site-demo') { break }
+                }
                 $ready = $true
                 break
             } catch {
@@ -84,6 +113,10 @@ if ($InicioIntegrado) {
         }
     } finally { $http.Dispose() }
     if (-not $ready) { throw "O endereço do Windows não confirmou a origem local da bancada. Verifique a porta." }
+}
+if ($VisitaLocal) {
+    Write-Output "http://127.0.0.1:$Porta/"
+    return
 }
 $privateFile = & wsl.exe -d $Distribuicao --cd $repo --exec env "CAMPUS_STATE_DIR=$EstadoLinux" $PythonLinux -m campus.banca --emitir --porta $Porta
 if ($LASTEXITCODE -ne 0 -or @($privateFile).Count -ne 1) { throw "Bancada indisponível. Confira a porta e o estado privado." }

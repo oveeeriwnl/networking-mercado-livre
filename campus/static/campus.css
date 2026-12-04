@@ -237,5 +237,6 @@ code, pre, .mono { font-family: var(--mono); }
 .port-cli summary { cursor: pointer; font-weight: 600; }
 .port-cli pre { max-height: 19rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #e7f2ed; background: #16292b; border-radius: 4px; padding: .7rem; }
 .port-cli pre:empty { display: none; }
+html[data-access="visitante"] :is(#read, #open-cli-shortcut, #configure-link, #configuracao, #backups) { display: none; }
 .status.stale { color: #745520; border-color: #ceba95; background: #f4eddf; }
 .state-dot.stale { border-color: #8d672b; background: #edd8af; }

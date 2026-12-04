@@ -105,6 +105,10 @@ class PortalTest(unittest.TestCase):
             self.assertEqual(404, self.a.get(f"/api/nodes/{key}/backups").status_code)
             resolve.assert_not_called()
         path.write_text(json.dumps([dict(entries[0], port=2222)]), encoding="utf-8")
+        catalog_only = self.a.get("/api/scenario").json["catalog"][0]
+        self.assertEqual(2222, catalog_only["port"])
+        self.assertEqual(404, self.post(f"/api/nodes/{catalog_only['id']}/read", {}).status_code)
+        path.write_text(json.dumps([dict(entries[0], known_hosts="/tmp/invalid")]), encoding="utf-8")
         broken = self.a.get("/api/scenario").json
         self.assertFalse(broken["catalog"])
         self.assertTrue(broken["catalog_error"])

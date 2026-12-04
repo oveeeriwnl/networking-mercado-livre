@@ -88,7 +88,7 @@ def ios_state_dir():
     """O modo integrado requer uma matrícula Cisco explícita, separada do estado da banca."""
     value = os.environ.get("CAMPUS_IOS_STATE_DIR")
     if not value:
-        raise SetupError("Cisco sem matrícula no Site Demo. Configure CAMPUS_IOS_STATE_DIR com o cadastro privado deste laboratório.")
+        raise SetupError("Cisco sem matrícula neste Site. Abra a ficha do equipamento e confira o preparo do acesso SSH de laboratório.")
     path = Path(value)
     try:
         if not path.is_dir() or (path / ".campus-fixture").exists():

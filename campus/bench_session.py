@@ -171,7 +171,7 @@ class BenchSessions(BoundLoopback):
             return True
 
 
-def install_routes(app, manager, *, start_on_bench=False):
+def install_routes(app, manager, *, start_on_bench=False, local_visit=False):
     def page(kind):
         session.setdefault("nonce", secrets.token_urlsafe(32))
         return render_template("banca_login.html", csrf_token=session["nonce"], kind=kind,
@@ -185,11 +185,19 @@ def install_routes(app, manager, *, start_on_bench=False):
             abort(403, description="Convite indisponível. Abra novamente o atalho Abrir Atlas Banca.")
         return page("handoff")
 
-    @app.get("/entrar")
-    def bench_login_page():
+    def operator_entry():
         if manager.status()["authorized"]:
             return redirect(url_for("index"))
         return page("login")
+
+    @app.get("/entrar")
+    def bench_login_page():
+        if local_visit:
+            return redirect(url_for("index", _anchor="bancada"))
+        return operator_entry()
+
+    if local_visit:
+        app.add_url_rule("/banca/operador", "bench_operator_entry", operator_entry)
 
     @app.post("/api/banca/entrar")
     def bench_login():

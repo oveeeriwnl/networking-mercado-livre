@@ -2,6 +2,29 @@
 
 Na conta Windows preparada, dê duplo clique em **Abrir Atlas Banca**. O atalho verifica a porta, inicia ou reutiliza a própria unidade WSL e abre o Chrome na bancada com sessão válida por até oito horas. Selecione **Site Demo** para o cenário Cisco ou **Galpão de laboratório** para as bridges Linux matriculadas. O backup e a proposta de configuração usam a matrícula do equipamento selecionado.
 
+## Visita local ao desenho do Site Demo
+
+Em um clone Windows, com Ubuntu WSL e systemd do usuário disponíveis, prepare as dependências do projeto na raiz do clone em **Bash/WSL**.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -r noc/requirements.txt
+```
+
+Na mesma raiz, em **PowerShell/Windows**, a partida da visita usa um único comando sem entrada interativa.
+
+```powershell
+pwsh -NoProfile -NonInteractive -File .\tools\Abrir-AtlasBanca.ps1 -VisitaLocal
+```
+
+O comando imprime `http://127.0.0.1:5241/` quando o servidor responde como visitante. Abra o endereço em uma aba do navegador. Repita o comando para reutilizar a unidade do mesmo perfil. Para um ensaio em outra porta, acrescente `-Porta 5250`. Se necessário, escolha a distribuição com `-Distribuicao`, o venv com `-PythonLinux '/caminho/do/venv/bin/python'` e o diretório de estado 0700 no WSL com `-EstadoLinux '/caminho/privado'`. Os padrões são Ubuntu, `.venv/bin/python` do clone e `$HOME/.local/state/atlas-visita-<porta>` da conta WSL. Se a porta pertence a outra instalação, o comando informa o conflito. Em uma instalação sem matrícula, a primeira página apresenta a topologia declarada.
+
+Para usar o preparo manual de uma unidade integrada em novo perfil, o responsável pode permitir que a URL da bancada abra diretamente em um navegador sem sessão. Em Bash/WSL, execute `export CAMPUS_VISITA_LOCAL=1` antes de `preparar` na etapa 1. O preparo persiste a escolha para os próximos inícios daquela unidade. Sem essa opção, a página de entrada continua sendo o primeiro passo.
+
+Com a unidade ativa, abra `http://127.0.0.1:5241/` no Windows (substitua a porta se escolheu outra). A visita mostra os quatro nós e três enlaces do projeto público **Site Demo**. O mapa e as interfaces ilustram o desenho declarado. A conta de operador vê os sites locais e pode coletar dados dos equipamentos matriculados. Para assumir essa função, use o atalho privado ou **Entrar como operador** e a senha da aplicação, se configurada. O endereço, sozinho, não autoriza leituras de CLI, histórico, backup ou aplicação de configuração.
+
+Para testar em primeiro plano em outro estado e porta livres, use `python -B -m campus.banca --integrado --visita-local --porta 5250`. Acesse `http://127.0.0.1:5250/` e encerre essa execução de teste com Ctrl+C. Cada unidade com atalho mantém sua própria configuração de início.
+
 ## Preparo único pelo responsável do laboratório
 
 Use um clone local, a distribuição WSL com systemd de usuário ativo e o ambiente Python do projeto. Na raiz do clone, em **Bash/WSL**, ative o venv. Use o mesmo usuário, checkout, executável e estado Linux nas duas etapas abaixo. O exemplo usa a porta local 5241.

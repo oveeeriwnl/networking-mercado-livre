@@ -101,6 +101,8 @@ export function operations(api) {
 
   function updateButtons() {
     byId("apply").disabled = busy || !previewToken || !byId("confirm").checked;
+    byId("nvram-open").disabled = busy || !api.snapshot()?.revision;
+    byId("nvram-confirm").disabled = busy;
     for (const button of byId("history").querySelectorAll("button")) button.disabled = busy;
   }
   function lock(value, allowSwitch = false) {
@@ -192,6 +194,9 @@ export function operations(api) {
     byId("save-label").textContent = linux ? "Salvar no datastore startup após validar" : "Salvar em NVRAM após validar";
     const origin = linux ? "NETCONF · get-config (running) e get" : api.fixture() ? "Leitura da CLI simulada" : "Leitura da CLI por SSH";
     const pending = pendingCisco(node, s);
+    byId("nvram-area").hidden = linux;
+    byId("draft-enroll").hidden = node.enrollment !== "unavailable";
+    updateButtons();
     byId("reading-origin").textContent = pending ? pending.status + " · " + pending.image : s ? origin : "Leitura pendente";
     byId("vlan-label").textContent = linux ? "VLANs configuradas" : "VLANs ativas";
     byId("vlan-origin").textContent = linux ? "get-config · running" : "show vlan brief";
@@ -218,6 +223,8 @@ export function operations(api) {
   }
   function changeTarget() {
     targetVersion++;
+    byId("nvram-confirmation").hidden = true;
+    tell("nvram-result");
     showSteps();
     if (switchable) lock(false);
     listSeq++; listing = null; loaded = edited = false;
@@ -256,14 +263,30 @@ export function operations(api) {
     byId("diff-box").hidden = false;
     byId("revision").textContent = timeLabel(Date.now());
   }
+  function localDraft(desired) {
+    const lines = [];
+    if (desired.hostname) lines.push("Hostname proposto  " + desired.hostname);
+    for (const vlan of desired.vlans || []) lines.push("VLAN " + vlan.id + "  " + vlan.name);
+    byId("draft-status").textContent = "Rascunho sem leitura da caixa";
+    byId("patch-title").textContent = "Valores no rascunho";
+    byId("patch-count").textContent = lines.length + (lines.length === 1 ? " item" : " itens");
+    byId("patch").textContent = lines.join("\n");
+    byId("patch-box").hidden = false;
+    tell("edit-msg", "Leia o equipamento para calcular os comandos e as diferenças.");
+  }
+  byId("draft-enroll").onclick = () => document.dispatchEvent(new Event("atlas:edit-selected"));
   async function compareDraft(kind) {
     if (busy || !api.selected()) return;
     let desired;
     try { desired = proposal(); } catch (e) { tell("edit-msg", e.message, true); return; }
     const current = selectedContext(), endpoint = api.base();
-    resetComparison(); hidePrivate(); lock(true, true); tell("edit-msg", "Consultando a configuração atual da caixa…");
+    resetComparison(); hidePrivate();
+    if (!api.snapshot()) {
+      localDraft(desired);
+      return;
+    }
+    lock(true, true); tell("edit-msg", "Consultando a configuração atual da caixa…");
     try {
-      if (!api.snapshot()) await api.reread();
       if (!current()) return;
       const r = await api.request(endpoint + "/" + kind, desired);
       if (!current()) return;
@@ -271,26 +294,33 @@ export function operations(api) {
       const rows = r.rows || [], cached = api.snapshot();
       showComparison(rows);
       // A assinatura da prévia inclui prazo e proposta; ela não é o hash do snapshot.
-      const stale = cached && rows.some(row => {
+      const stale = cached && (Boolean(r.observed_revision && r.observed_revision !== cached.revision) || rows.some(row => {
         if (row.item === "Hostname") return row.observed !== cached.hostname;
         const match = /^VLAN ([0-9]+)$/.exec(row.item);
         return match && (row.observed ?? null) !== (cached.vlans?.[match[1]] ?? null);
-      });
+      }));
       if (stale) {
         byId("read-warning").hidden = false;
         byId("read-warning").textContent = "A caixa mudou desde a leitura à esquerda. A tabela de diferenças mostra a consulta mais recente.";
       } else checkAge();
+      if (r.observed_revision) {
+        const reading = byId("revision");
+        reading.textContent = timeLabel(r.observed_at || Date.now()) + " · " + r.observed_revision.slice(0, 12);
+        reading.title = r.observed_revision;
+      }
       if (kind === "preview") {
+        byId("patch-title").textContent = "Comandos da prévia";
         const patch = r.patch || [];
         byId("patch").textContent = patch.length ? patch.join("\n") : "Nenhuma mudança necessária.";
         byId("patch-count").textContent = patch.length + (patch.length === 1 ? " linha" : " linhas");
         byId("patch-box").hidden = false;
-        if (r.token) {
+        if (r.token && !stale) {
           previewToken = r.token; byId("apply-box").hidden = false;
           previewTimer = setTimeout(() => expire("A prévia expirou. Gere outra antes de aplicar."), Math.max(1, r.expires_in || 300) * 1000);
         }
         byId("draft-status").textContent = "Prévia calculada";
-        tell("edit-msg", "Prévia pronta. Confira o patch e as diferenças antes de confirmar.");
+        tell("edit-msg", stale ? "Releia a caixa antes de gerar uma prévia que possa ser aplicada."
+          : "Prévia pronta. Confira os comandos e as diferenças antes de confirmar.");
       } else {
         byId("draft-status").textContent = "Validação por leitura";
         const diverged = rows.some(row => ["divergente","faltando","alterado","nao_suportado"].includes(row.status));
@@ -303,6 +333,7 @@ export function operations(api) {
   let authSequence = 0, authTimer = 0, checkingSession = false;
   const authControls = {
     raw: ["leitura integral", "raw-msg", "open-raw"],
+    nvram: ["salvamento em NVRAM", "nvram-result", "nvram-open"],
     apply: ["aplicação da prévia", "edit-msg", "apply"],
     backup: ["criação de backup", "backup-msg", "make-backup"]
   };
@@ -417,6 +448,41 @@ export function operations(api) {
       }
     } finally { lock(false); }
   }
+  let saveRevision = null;
+  byId("nvram-open").onclick = () => {
+    const node = api.selected(), snapshot = api.snapshot();
+    if (busy || !node || !snapshot?.revision || isLinux()) return;
+    saveRevision = snapshot.revision;
+    byId("nvram-target").textContent = "Salvar toda a running atual de " + (snapshot.hostname || node.name) +
+      " em startup-config. O rascunho não será enviado.";
+    byId("nvram-confirmation").hidden = false;
+    byId("nvram-confirm").focus();
+    tell("nvram-result");
+  };
+  byId("nvram-cancel").onclick = () => {
+    saveRevision = null;
+    byId("nvram-confirmation").hidden = true;
+    byId("nvram-open").focus();
+  };
+  byId("nvram-confirm").onclick = async () => {
+    const current = selectedContext(), revision = saveRevision;
+    if (busy || byId("nvram-confirmation").hidden || !revision || revision !== api.snapshot()?.revision) return;
+    if (!await sessionReady("nvram") || busy || !current() || byId("nvram-confirmation").hidden ||
+        revision !== saveRevision || revision !== api.snapshot()?.revision) return;
+    byId("nvram-confirmation").hidden = true;
+    saveRevision = null;
+    lock(true);
+    try {
+      const result = await api.request(api.base() + "/save", {revision});
+      if (!current()) return;
+      const ack = result.acknowledged ? "write memory confirmado." : "Gravação sem confirmação.";
+      const startup = result.verification?.startup_hostname ? "Startup relida: " + result.verification.startup_hostname + ". " : "";
+      const limit = result.persistence === "parcial" ? "Conferência parcial: a base VLAN exige leitura própria." : result.message || "";
+      tell("nvram-result", [ack, startup, limit].filter(Boolean).join(" "));
+    } catch (error) {
+      if (current()) tell("nvram-result", error.message, true);
+    } finally { if (current()) lock(false); }
+  };
   byId("open-raw").onclick = raw;
   byId("close-raw").onclick = () => { hidePrivate(); byId("private-reading").querySelector("summary").focus(); };
 

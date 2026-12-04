@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-access="{{ 'visitante' if visitor else 'operador' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="noc-token" content="{{ csrf_token }}">
   <title>Atlas Campus · Bancada</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='atlas-campus.svg') }}">
-  {% for sheet in ('campus', 'scene', 'topology', 'operations') %}
+  {% for sheet in ('campus', 'scene', 'topology', 'operations', 'interactive-cli') %}
   <link rel="stylesheet" href="{{ url_for('static', filename=sheet ~ '.css') }}">
   {% endfor %}
   <script type="module" src="{{ url_for('static', filename='campus.js') }}"></script>
@@ -50,6 +50,10 @@
         <label id="inventory-scope-field" hidden>Uso<select id="inventory-scope"><option value="">Todos</option><option value="target">Automação</option><option value="catalog">Somente catálogo</option></select></label>
       </div>
       <p role="status" class="notice" id="catalog-notice" hidden></p>
+      <div id="inventory-edit-actions" class="op-actions" hidden>
+        <button type="button" id="inventory-new">Cadastrar equipamento</button>
+        <button type="button" id="inventory-edit">Editar equipamento</button>
+      </div>
       <ul class="inventory-rows" id="inventory-rows" aria-label="Equipamentos do inventário"></ul>
       <div class="pager" aria-label="Paginação">
         <label>Por página<select id="page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
@@ -74,6 +78,7 @@
         </div>
         <div class="asset-actions"><button class="primary" id="read" type="button"><svg aria-hidden="true"><use href="#i-read"/></svg>Ler equipamento</button>
         <button type="button" id="open-cli-shortcut" hidden>Abrir CLI</button>
+        <a class="button primary" id="visitor-entry" href="/banca/operador" hidden>Entrar como operador</a>
         <a class="button" id="configure-link" href="#configuracao">Configurar</a></div>
       </div>
       <div id="source-line" class="source-line"><span id="fixture" class="source-label" hidden>CLI simulada</span><span id="source-name"></span><time id="read-time"></time></div>
@@ -104,6 +109,29 @@
       </section>
       {% include 'topology.html' %}
       {% include 'operations.html' %}
+      <dialog id="inventory-editor" class="op-dialog" aria-labelledby="inventory-editor-title">
+        <form id="inventory-form">
+          <h2 id="inventory-editor-title">Cadastrar equipamento</h2>
+          <p id="inventory-editor-help"></p>
+          <label>Nome <input name="name" maxlength="96" required></label>
+          <label>IP <input name="ip" maxlength="45" required spellcheck="false"></label>
+          <label>Porta <input name="port" type="number" min="1" max="65535" required></label>
+          <label>Modelo declarado <input name="platform" maxlength="80" required></label>
+          <label>Papel <select name="role"><option value="access">Acesso</option><option value="core">Núcleo</option><option value="router">Roteador</option><option value="switch">Switch</option></select></label>
+          <label>Site <select name="site" required></select></label>
+          <p id="inventory-observed-serial"></p>
+          <div id="inventory-credentials" hidden>
+            <h3>Acesso SSH da caixa</h3>
+            <p>Campos em branco mantêm o valor atual. A chave de host deve estar conferida no backend.</p>
+            <label>Usuário SSH <input id="inventory-ssh-user" maxlength="128" autocomplete="off" spellcheck="false"></label>
+            <label>Senha SSH <input id="inventory-ssh-password" type="password" maxlength="512" autocomplete="new-password"></label>
+            <button type="button" id="inventory-ssh-save">Atualizar acesso SSH</button>
+          </div>
+          <p id="inventory-message" role="status"></p>
+          <div class="op-actions"><button id="inventory-submit" type="submit" class="op-primary">Salvar ficha</button><button id="inventory-cancel" type="button">Fechar</button></div>
+        </form>
+      </dialog>
+      <dialog id="interactive-cli-dialog" class="interactive-cli"></dialog>
     </main>
   </div>
 </body>

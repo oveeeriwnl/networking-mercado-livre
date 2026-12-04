@@ -2,7 +2,10 @@ import { pendingCisco } from "./provisioning.js";
 import { ChassisView } from "./scene.js";
 import { operations } from "./operations.js";
 import { topology } from "./topology.js";
+import { initInteractiveCLI } from "./interactive-cli.js";
+import { inventoryEditor } from "./inventory-editor.js";
 
+const visiting = document.documentElement.dataset.access === "visitante";
 const byId = id => document.getElementById(id);
 const token = document.querySelector('meta[name="noc-token"]').content;
 const roleNames = {core: "Núcleo", access: "Acesso", router: "Roteador", switch: "Switch"};
@@ -41,6 +44,7 @@ function tell(id, message, error = false) {
   item.classList.toggle("error", error);
 }
 async function request(url, body) {
+  if (visiting && (url !== "/api/scenario" || body !== undefined)) throw Error("Entre como operador para esta operação.");
   const options = {credentials: "same-origin", cache: "no-store", headers: {Accept: "application/json"}};
   if (body !== undefined) {
     options.method = "POST";
@@ -68,6 +72,7 @@ const fixture = () => state.mode === "fixture";
 const unregistered = item => item?.enrollment === "unavailable";
 const linux = item => item?.profile === "ml-linux-switch";
 function stateOf(item) {
+  if (visiting) return {text:"Declarado", css:"unknown"};
   const pending = pendingCisco(item, state.snapshots.get(String(item.id)));
   if (pending) return {text:pending.status, css:"unknown"};
   switch (String(item.status || "").toLowerCase()) {
@@ -116,6 +121,29 @@ const work = operations({
     byId("site-select").disabled = targetLocked || state.reading;
   }
 });
+const terminal = initInteractiveCLI({
+  root: byId("interactive-cli-dialog"), selected: node, api: request,
+  authorized: item => !visiting && item?.interactive_cli === true,
+  tell: (message, isError) => tell("unit-note", message, isError)
+});
+const editor = inventoryEditor({
+  get: byId, sites: () => state.sites, request,
+  async changed(item, credentials = false) {
+    const data = await request("/api/scenario");
+    const catalog = (data.catalog || []).map(row => ({...row, scope:"catalog"}));
+    state.scenario = {...data, catalog};
+    const ids = new Set(state.sites.map(site => site.id));
+    const atSite = row => (ids.has(row.site) ? row.site : "@unassigned") === state.site;
+    state.nodes = data.nodes.filter(atSite);
+    state.catalog = catalog.filter(atSite);
+    if (credentials && item.id === state.selected) {
+      state.snapshots.delete(item.id);
+      state.errors.delete(item.id);
+      work.changeTarget();
+    }
+    refresh();
+  }
+});
 const map = topology({
   nodes: () => state.nodes, links: () => state.links, loopback: () => state.loopback,
   selected: node, snapshots: () => state.snapshots, select, fixture,
@@ -136,6 +164,9 @@ function enumerateFilter(id, values) {
 }
 function drawInventory() {
   const all = [...state.nodes, ...state.catalog];
+  byId("inventory-edit-actions").hidden = visiting;
+  byId("inventory-new").disabled = !state.sites.some(site => !site.id.startsWith("@"));
+  byId("inventory-edit").disabled = !node() || byId("inventory-new").disabled;
   const roleOf = item => Object.hasOwn(roleNames, item.role) ? roleNames[item.role] : item.role;
   enumerateFilter("role", all.map(roleOf));
   enumerateFilter("status", all.map(n => stateOf(n).text));
@@ -190,6 +221,12 @@ function drawInventory() {
       if (expanded) info(fields, [["Plataforma declarada", item.platform], ["Serial declarado", item.serial_declared || "Sem cadastro", "mono"],
         ["Estado operacional", "Desconhecido · sem coleta"]]);
       li.append(fields);
+      if (expanded && !visiting) {
+        const edit = el("button", "Editar equipamento");
+        edit.type = "button";
+        edit.addEventListener("click", () => editor.open(item, state.site));
+        li.append(edit);
+      }
       button.addEventListener("click", () => {
         state.catalogOpen = expanded ? null : id;
         drawInventory();
@@ -339,7 +376,7 @@ function drawBench(n, s) {
     if (left > 0) freshnessTimer = setTimeout(() => { if (state.view === "bancada") refresh(); }, Math.min(left + 20, maxReadingAge + 20));
   } else {
     faceStatus.textContent = "Baias ilustrativas · sem leitura de portas";
-    reading.textContent = pending ? pending.detail
+    reading.textContent = visiting ? "O desenho público mostra as baias previstas. A coleta das portas exige sessão de operador." : pending ? pending.detail
       : "Sem leitura de interfaces. Consulte o equipamento para selecionar uma porta.";
   }
   byId("scene-title").textContent = isLinux ? "Interfaces do bridge" : "Chassi";
@@ -354,6 +391,11 @@ function drawBench(n, s) {
     const shape = {router:"Roteador modular", core:"Switch de núcleo", access:"Switch de acesso"}[n.role] || "Switch virtual";
     byId("profile-note").textContent = [shape, "frente ilustrativa", pending?.image].filter(Boolean).join(" · ");
     chassis.set(n, s, state.port);
+  }
+  if (visiting) {
+    info(byId("specs"), [["ID no desenho", n.id, "mono"], ["Plataforma prevista", n.platform],
+      ["Gerência prevista", n.ip, "mono"], ["Fonte", "Cenário público do Site Demo"]]);
+    return;
   }
   const serialMatch = s?.serial_match;
   const rows = [["ID do cadastro", n.id, "mono"], ["Hostname lido", s?.hostname || "Sem leitura"], [pending ? "Plataforma prevista" : "Plataforma declarada", n.platform],
@@ -409,7 +451,11 @@ function refresh() {
     : s ? "Leitura via " + (item.transport || "SSH / Netmiko") : "Cadastro · " + (item.transport || "SSH / Netmiko") + " sem leitura";
   byId("source-name").textContent = pending ? pending.image + " · " + pending.detail
     : linux(item) && s ? "Linux · NETCONF / SSH · get-config e get" : source;
-  byId("open-cli-shortcut").hidden = linux(item);
+  byId("open-cli-shortcut").hidden = visiting || linux(item);
+  byId("open-cli-shortcut").textContent = item.interactive_cli ? "Terminal IOS" : "Abrir CLI";
+  byId("read").hidden = visiting;
+  byId("visitor-entry").hidden = !visiting;
+  if (visiting) byId("source-name").textContent = "Visita local · inventário e topologia declarados. Entre como operador para ler equipamentos, usar a CLI e acessar os backups.";
   const timestamp = s?.observed_at, date = timestamp ? new Date(timestamp) : null;
   const time = byId("read-time");
   time.textContent = date && Number.isFinite(date.getTime()) ? clock.format(date) + " UTC" : "";
@@ -433,9 +479,11 @@ async function select(id) {
   if (changed) {
     clearPortDetail();
     state.selected = id; state.port = null;
-    work.changeTarget();
+    terminal.selectionChanged();
+    if (!visiting) work.changeTarget();
   }
   refresh();
+  if (visiting) return true;
   const generation = ++state.request;
   try {
     const response = await request(base());
@@ -479,7 +527,9 @@ function navigate(view) {
 }
 function route() {
   const hash = location.hash.slice(1);
-  const view = Object.hasOwn(viewNames, hash) ? hash : hash === "operacoes" ? "configuracao" : "bancada";
+  const requested = Object.hasOwn(viewNames, hash) ? hash : hash === "operacoes" ? "configuracao" : "bancada";
+  const view = visiting && !["bancada", "mapa"].includes(requested) ? "bancada" : requested;
+  if (requested !== view) history.replaceState(null, "", "#bancada");
   const switched = view !== state.view;
   if (switched) { clearPortDetail(); work.hidePrivate(); }
   state.view = view;
@@ -489,11 +539,11 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   byId("view-label").textContent = viewNames[view];
-  byId("configure-link").hidden = view === "configuracao";
+  byId("configure-link").hidden = visiting || view === "configuracao";
   document.title = "Atlas Campus · " + viewNames[view];
   if (hash === "inventario") openInventory();
   refresh();
-  if (node() && switched) work.open(view);
+  if (!visiting && node() && switched) work.open(view);
   if (switched && hash && hash !== "inventario") window.scrollTo(0, 0);
 }
 
@@ -524,7 +574,15 @@ function closeDrawer(focus = true) {
   if (focus) byId("inventory-toggle").focus({preventScroll:true});
 }
 
-byId("open-cli-shortcut").addEventListener("click", () => { if (node() && !linux(node())) work.openConsole(); });
+byId("inventory-new").addEventListener("click", () => { if (!visiting) editor.open(null, state.site); });
+byId("inventory-edit").addEventListener("click", () => { if (!visiting && node()) editor.open(node(), state.site); });
+document.addEventListener("atlas:edit-selected", () => { if (!visiting && node()) editor.open(node(), state.site); });
+byId("open-cli-shortcut").addEventListener("click", () => {
+  const item = node();
+  if (!item || visiting || linux(item)) return;
+  if (item.interactive_cli) terminal.open();
+  else work.openConsole();
+});
 byId("read").addEventListener("click", () => {
   if (!work.locked()) readSelected().catch(() => {});
 });
@@ -559,6 +617,11 @@ compact.addEventListener("change", () => { state.drawerOpen = false; updateDrawe
 // As rotas correspondem a painéis. A rolagem nativa para a âncora ocultaria
 // a identificação da caixa e a navegação ao alternar de painel.
 for (const link of document.querySelectorAll(".mainnav a, .brand, #configure-link")) {
+  if (visiting && ["#configuracao", "#backups"].includes(link.hash)) {
+    link.href = "/banca/operador";
+    link.title = "Entre como operador para acessar " + link.textContent;
+    continue;
+  }
   link.addEventListener("click", event => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -588,12 +651,13 @@ async function setSite(id) {
   clearPortDetail();
   chassis.set(null, null, null);
   state.request++; state.site = id; state.selected = null; state.port = null;
+  terminal.selectionChanged();
   state.nodes = data.nodes.filter(belongs); state.catalog = data.catalog.filter(belongs);
   const ids = new Set(state.nodes.map(n => String(n.id)));
   state.links = (data.links || []).filter(link => ids.has(String(link.a)) && ids.has(String(link.b)));
   state.loopback = ids.has(String(data.loopback?.node)) ? data.loopback : null;
   state.snapshots.clear(); state.errors.clear(); state.page = 1; state.catalogOpen = null;
-  work.changeTarget();
+  if (!visiting) work.changeTarget();
   byId("site-select").value = id;
   for (const key of ["search","role","status","platform","inventory-scope","map-search"]) byId(key).value = "";
   byId("topo-feedback").textContent = "";
@@ -603,7 +667,7 @@ async function setSite(id) {
   const first = state.nodes.find(n => n.role === "core") || state.nodes[0];
   if (!first) return;
   await select(String(first.id));
-  if (epoch !== state.siteEpoch) return;
+  if (visiting || epoch !== state.siteEpoch) return;
   if (state.view === "configuracao") work.open(state.view);
   const others = state.nodes.filter(item => item !== first && !unregistered(item) && ["online", "up", "observed"].includes(String(item.status).toLowerCase()));
   const loadCache = async () => {
@@ -622,6 +686,7 @@ byId("site-select").addEventListener("change", event => setSite(event.target.val
 async function start() {
   updateDrawer(); route();
   const data = await request("/api/scenario");
+  if (visiting !== (data.mode === "visita")) { location.replace("/"); return; }
   data.nodes ||= [];
   data.catalog = (data.catalog || []).map(item => ({...item, scope:"catalog"}))
     .sort((a,b) => a.name.localeCompare(b.name, "pt-BR", {numeric:true}));

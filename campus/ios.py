@@ -262,11 +262,11 @@ def identity(cli,t,version=None):
     if version is None:
         version = sw.show(cli,"show version")
     line = next((s.strip() for s in version.splitlines() if re.search(r"Cisco IOS.*(?:Software|Version)",s,re.I)),None)
-    if not line:
+    if not line or re.search(r"\bIOS[ -]XR\b", line, re.I):
         raise IOSFault("identidade","O show version não identificou um IOS compatível.")
     # Prefira o serial do sistema. Use o identificador de placa quando o IOS só o oferece.
     serial = None
-    for pattern in (r"^System serial number\s*:\s*(\S+)",r"^Processor board ID\s+(\S+)"):
+    for pattern in (r"^System serial number[ 	]*:[ 	]*(\S+)",r"^Processor board ID[ 	]+(\S+)"):
         values = set(re.findall(pattern,version,re.I|re.M))
         if len(values)>1:
             raise IOSFault("identidade","A CLI mostrou mais de uma identidade para este equipamento.")
@@ -665,7 +665,8 @@ def prepare(target,desired):
         patch=commands(cli,snap,host,vlans)
         expires=int(time.time())+TTL
         return dict(hostname=snap["hostname"],serial=snap["serial"],identity=snap["identity"],
-            revision=signed(target,snap,desired,expires),expires_at=expires,patch=patch,
+            revision=signed(target,snap,desired,expires), expires_at=expires, patch=patch,
+            observed_revision=snap["revision"], observed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             rows=comparison(snap,host,vlans),evidence_type=snap["evidence_type"])
 
 
@@ -719,3 +720,70 @@ def apply(target,desired,revision,save=False):
             revision=after["revision"],identity=after["identity"],patch=patch,rows=rows,details=details,saved=save and complete,
             persistence="startup_conferido" if complete else ("parcial" if save else "nao_solicitada"),
             evidence_type=after["evidence_type"])
+
+
+def save_running(target, revision):
+    """Salva a revisão relida do IOS. O aceite cobre hostname e nomes de VLANs."""
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{64}", revision):
+        raise IOSFault("entrada", "Selecione a revisão de uma leitura recente do equipamento.")
+    with session(target) as cli:
+        before = snapshot(cli, target)
+        authorized(before["identity"])
+        if not hmac.compare_digest(before["revision"], revision):
+            raise IOSFault("obsoleto", "A configuração ou a identidade mudou. Releia antes de salvar.")
+
+        active = {int(vid): name for vid, name in (before["vlans"] or {}).items()}
+        running = sw.vlan_config(structural_config(before["running"]))
+        if any(active.get(vid) != sw.visible(name) for vid, name in running.items()):
+            raise IOSFault("divergencia", "A declaração de VLAN na running diverge da tabela ativa. Releia antes de salvar.")
+
+        try:
+            reply = sw.checked(cli.save_config(cmd="write memory"))
+        except Exception:
+            raise IOSFault("save", "Não foi possível confirmar write memory. Releia a startup antes de repetir.") from None
+        if not re.search(r"(?im)^[ \t]*(?:\[OK\][ \t]*$|\d+[ \t]+bytes[ \t]+copied\b)", reply):
+            raise IOSFault("save", "A CLI não confirmou write memory. Releia a startup antes de repetir.")
+        details = ["A CLI confirmou write memory."]
+        try:
+            startup, hostname, _ = fresh_config(cli, "startup")
+            stored = {vid: sw.visible(name) for vid, name in sw.vlan_config(structural_config(startup)).items()}
+        except (IOSFault, sw.Problem):
+            raise IOSFault("save", "A CLI confirmou a gravação, mas a releitura da startup ficou inconclusiva.",
+                           details=details) from None
+        if hostname != before["hostname"]:
+            raise IOSFault("save", "A CLI confirmou a gravação, mas o hostname na startup diverge.", details=details)
+        if (any(active.get(vid) != name for vid, name in stored.items())
+                or any(vid not in stored for vid in running)):
+            raise IOSFault("save", "A CLI confirmou a gravação, mas os nomes de VLAN da startup divergem.",
+                           details=details)
+
+        # VLANs reservadas de fábrica podem não gerar comandos na configuração.
+        factory = {1: "default", 1002: "fddi-default", 1003: "token-ring-default",
+                   1004: "fddinet-default", 1005: "trnet-default"}
+        defaults = sorted(vid for vid in active if vid not in stored and active[vid] == factory.get(vid))
+        external = sorted(set(active) - set(stored) - set(defaults))
+        details.append(f"Hostname relido na startup: {hostname}.")
+        if before["vlans"] is not None:
+            details.append(f"Nomes de VLAN conferidos na startup: {len(stored)}.")
+        if defaults:
+            details.append("VLANs padrão sem declaração na startup: " + ", ".join(map(str, defaults)) + ".")
+        database = None
+        if external:
+            details.append("VLANs ativas sem nome verificável na startup: " + ", ".join(map(str, external)) + ".")
+            for path in ("flash:/vlan.dat", "unix:/vlan.dat"):
+                try:
+                    listing = sw.show(cli, "dir " + path)
+                except Exception:
+                    continue
+                if re.search(r"(?im)^\s*\d+\s+-\S*\s+[1-9]\d*\s+.*\bvlan\.dat\s*$", listing):
+                    database = path
+                    break
+            details.append(f"Base {database} presente. O conteúdo requer validação após reinício controlado."
+                           if database else "Base VLAN não confirmada. Valide os nomes após reinício controlado.")
+        return dict(status="persistencia_limitada" if external else "ok",
+                    message="Gravação confirmada. A conferência cobre o hostname e os nomes de VLAN representados.",
+                    hostname=hostname, serial=before["serial"], revision=revision, acknowledged=True,
+                    saved=not external, persistence="parcial" if external else "startup_conferido",
+                    details=details, evidence_type=before["evidence_type"],
+                    verification=dict(startup_hostname=hostname, startup_vlan_ids=sorted(stored),
+                                      factory_vlan_ids=defaults, external_vlan_ids=external, vlan_db_file=database))

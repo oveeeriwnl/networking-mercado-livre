@@ -19,8 +19,19 @@
             <div class="op-vlan-list" role="region" tabindex="0" aria-label="VLANs ativas da leitura"><table><thead><tr><th scope="col">ID</th><th scope="col">Nome observado</th></tr></thead><tbody id="observed-vlans"></tbody></table></div>
           </div>
         </div>
+        <section id="nvram-area" class="op-private" hidden aria-label="Salvamento em NVRAM">
+          <button type="button" id="nvram-open">Salvar configuração (NVRAM)</button>
+          <div id="nvram-confirmation" hidden>
+            <p id="nvram-target"></p>
+            <div class="op-actions">
+              <button type="button" id="nvram-confirm">Confirmar write memory</button>
+              <button type="button" id="nvram-cancel">Cancelar</button>
+            </div>
+          </div>
+          <p id="nvram-result" role="status"></p>
+        </section>
         <details id="private-reading" class="op-private"><summary id="raw-label">Running-config integral</summary>
-          <p>Conteúdo privado desta caixa. A abertura exige autorização local.</p>
+          <p>Conteúdo privado desta caixa. A configuração é limpa ao fechar.</p>
           <div class="op-actions"><button type="button" id="open-raw">Abrir running-config</button><button type="button" id="close-raw" hidden>Ocultar e limpar</button></div>
           <p id="private-download-tip"><a href="#backups">Criar ou baixar um backup privado</a></p>
           <p id="raw-msg" role="status"></p><pre id="raw-text" class="op-raw" hidden></pre>
@@ -39,11 +50,12 @@
           </fieldset>
           <div class="op-actions op-propose-actions"><button id="preview" type="submit" class="op-primary">Gerar prévia</button><button id="validate" type="button">Somente validar</button></div>
         </form>
-        <div id="patch-box" hidden><div class="op-subhead"><h4>Patch calculado</h4><span id="patch-count"></span></div><pre id="patch" aria-label="Comandos da proposta"></pre></div>
+        <div id="patch-box" hidden><div class="op-subhead"><h4 id="patch-title">Comandos da prévia</h4><span id="patch-count"></span></div><pre id="patch" aria-label="Comandos da proposta"></pre></div>
       </div>
     </section>
   </div>
   <p id="edit-msg" role="status" class="op-msg"></p>
+  <button id="draft-enroll" type="button" hidden>Editar equipamento e conferir acesso SSH</button>
   <p id="step-log" class="op-reading" role="status" hidden></p>
   <section id="diff-box" class="op-results" hidden>
     <div class="op-subhead"><h3>Diferenças por item</h3><span id="revision"></span></div>

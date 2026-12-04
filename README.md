@@ -1,6 +1,6 @@
 # Atlas Campus · Laboratório Networking Mercado Livre
 
-No Windows, use **Abrir Atlas Banca** para iniciar a sessão no Chrome e chegar à **Bancada** em `http://127.0.0.1:5241/#bancada`. Ao digitar o endereço direto num perfil sem sessão, o Atlas apresenta a entrada da própria aplicação. A chave de automação e a chave de host conferida ficam no backend. [Preparar a entrada local](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
+No Windows, use **Abrir Atlas Banca** para iniciar a sessão no Chrome e chegar à **Bancada** em `http://127.0.0.1:5241/#bancada`. No perfil de visita, o comando PowerShell `.\tools\Abrir-AtlasBanca.ps1 -VisitaLocal` inicia a URL local para navegar pelo desenho declarado em uma aba existente. Prepare o venv do clone conforme o roteiro abaixo. No perfil de operador, a URL direta apresenta a entrada da aplicação. A chave de automação e a chave de host conferida ficam no backend. [Preparar a entrada local](docs/SESSAO-BANCA.md) · [Roteiro da banca](docs/BANCA.md)
 
 Use **Site** para alternar entre o **Site Demo Cisco**, com CORE-01, ACCESS-01, ACCESS-02, R1 e três enlaces declarados, e o **Galpão de laboratório**, nome do site Linux com S1 e S2 no GNS3. Os quatro Cisco aparecem como **Não provisionado** e **Imagem não verificada**. A operação em IOS aguarda mídia autorizada, boot e matrícula SSH. O inventário, o mapa, as operações em lote e os backups seguem a seleção. [Aceite do Site Demo](docs/ACEITE-SITE-CISCO.md)
 
@@ -28,7 +28,7 @@ Estado do lab   → ~/.local/state/ml-candidato/
 Backups do app  → ~/.local/state/networking-mercado-livre/backups/
 ```
 
-O navegador usa o encaminhamento de localhost do WSL. Só o processo Python abre SSH. O destino, a chave de host e as credenciais ficam no servidor. O bootstrap prepara `SW-BOOT` e deixa para o formulário a criação das três VLANs. O hostname desejado `SWITCH-AUTOMATIZADO` usa letras e hífen. O exemplo `SWITCH_AUTOMATIZADO` da p. 2 contém sublinhado. A confirmação do nome na imagem escolhida virá da releitura do IOS. As VLANs padrão são `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. A comparação é exata e distingue caixa, `Ç` e `C`.
+O navegador usa o encaminhamento de localhost do WSL. Só o processo Python abre SSH. O destino, a chave de host e as credenciais ficam no servidor. O bootstrap prepara `SW-BOOT` e deixa para o formulário a criação das três VLANs. O hostname desejado `SWITCH-AUTOMATIZADO` usa letras e hífen. O exemplo `SWITCH_AUTOMATIZADO` da p. 2 contém sublinhado. No CML, a releitura do IOS confirmou o hostname com hífen. As VLANs padrão são `10 VLAN_DADOS`, `20 VLAN_VOZ` e `50 VLAN_SEGURANÇA`. A comparação é exata e distingue caixa, `Ç` e `C`.
 
 O PDF admite switch Cisco real ou simulado na p. 2. Na p. 6, cita Packet Tracer ou GNS3 como ambiente esperado para a Parte 1. O método da primeira entrega usou WSL. A prova Linux no GNS3 tem reprodução própria. Para a banca, apresentar runtime, versão efetiva do IOS e evidências SSH e CLI, explicitando a diferença de emulador. Segundo a p. 6, a execução da VPN é bônus.
 
@@ -113,7 +113,7 @@ O passo a passo abaixo é o caminho alternativo em WSL/Containerlab. Para execut
    dir flash:
    ```
 
-   Compare ID e nome completo. Registre `VLAN_SEGURANÇA` como efetivamente lido e a versão do NOS. Se houver diferença, anote solicitado, observado e eventual erro. Uma hipótese sobre Unicode exige confirmação nessa imagem. As leituras de running e da tabela confirmam aceitação ativa. O ACK de save e a releitura da startup confirmam as entradas ali representadas. Quando o IOS mantém nomes em `vlan.dat` e a startup os omite, o app informa a limitação. A presença do arquivo comprova somente sua existência. Após backup, confirme os nomes em um novo boot controlado do mesmo nó e armazenamento. Até essa releitura, mantenha o estado de persistência limitada.
+   Compare ID e nome completo. Registre o texto que a CLI devolver para a VLAN 50 e a versão do NOS. No CML, a proposta `VLAN_SEGURANÇA` divergiu e o operador escolheu `VLAN_SEGURANCA` na segunda operação. Se houver diferença, anote solicitado, observado e eventual erro. Uma hipótese sobre Unicode exige confirmação nessa imagem. As leituras de running e da tabela confirmam aceitação ativa. O ACK de save e a releitura da startup confirmam as entradas ali representadas. Quando o IOS mantém nomes em `vlan.dat` e a startup os omite, o app informa a limitação. A presença do arquivo comprova somente sua existência. Após backup, confirme os nomes em um novo boot controlado do mesmo nó e armazenamento. Até essa releitura, mantenha o estado de persistência limitada.
 
 6. **Navegador e CLI.** Reaplique os mesmos valores. Espere delta vazio. Se o estado durável conferível coincidir, o app pula o save e cria outro backup validado. Troque somente o esperado da VLAN 20 para `VLAN_VOZ_TESTE`. Clique **Somente validar**. Espere o alerta com `VLAN_VOZ` como observado. Confirme pela CLI com `show vlan id 20`. Restaure `VLAN_VOZ` somente no campo e repita **Somente validar**. Espere os quatro itens conformes. A consulta dispensa configuração, save e backup. Registre separadamente divergências em outros itens.
 
@@ -157,11 +157,11 @@ Para recuperar uma execução parcial, identifique o `_antes.json` pelo horário
 | PDF | Implementação | Evidência e situação |
 |---|---|---|
 | p. 2 · Git e frontend editável | `app.py`, `templates/index.html`, `static/lab.css` | Repositório e formulário verificados. [Captura real](docs/formulario.jpg) · [GitHub público](https://github.com/oveeeriwnl/networking-mercado-livre) |
-| pp. 2–3 · hostname e VLANs | `switch_ops.py`, `lab/` | Antes/depois e idempotência com fixture. CLI e SSH no IOS pendentes. [Valores observados](docs/EVIDENCIAS.md) |
-| p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | Save e suas falhas exercitados com fixture, backup temporário relido e [alerta demonstrado](docs/alerta-fixture.jpg). Aceite e backup do NOS pendentes |
-| p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Acrescentar CLI sanitizada quando houver mídia |
+| pp. 2–3 · hostname e VLANs | `switch_ops.py`, `lab/` | CML com Netmiko/SSH confirmou o hostname e os nomes das VLANs 10 e 20. O literal com Ç na VLAN 50 divergiu. Falta a leitura independente das três VLANs pela CLI. [Ensaio Cisco CML](docs/EVIDENCIA-CML.md) |
+| p. 3 · NVRAM, backup e alerta | `switch_ops.py` e suíte em `tests/` | No CML, o formulário bloqueou o save na divergência da VLAN 50. Após a escolha explícita de grafia sem Ç, confirmou startup e criação da cópia privada. A conferência independente do arquivo, o reboot e o alerta deliberado da VLAN 20 no IOS seguem pendentes. [Relato CML](docs/EVIDENCIA-CML.md) · [Alerta da VLAN 20 na fixture](docs/alerta-fixture.jpg) |
+| p. 3 · instruções, evidências e commits | README, `docs/LAB.md`, `docs/EVIDENCIAS.md`, `git log` | Roteiros e capturas do navegador entregues. Falta a captura de CLI com hostname e nomes completos das três VLANs no mesmo switch. [Ensaio Cisco CML](docs/EVIDENCIA-CML.md) |
 | pp. 4–5 · parâmetros, APIs, VPN e diagnóstico | `docs/PLANO_VPN_IPSEC.md` | Plano FortiOS 7.6.5 / PAN-OS 11.2 entregue. Simulação em firewall e scripts de VPN são bônus |
-| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. Para a Parte 1 falta rodar o formulário sobre IOS autorizado. [Verificação da entrega pública](#verificar-a-entrega-pública) |
+| p. 6 · ambiente e URL pública | `docs/LAB.md` e comandos abaixo | Linux em GNS3 Server 2.2.61 com tráfego medido. O formulário clássico operou em IOS no CML. Falta o ensaio Cisco em um dos emuladores citados na p. 6. [Verificação da entrega pública](#verificar-a-entrega-pública) |
 
 ## Árvore do projeto
 

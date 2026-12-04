@@ -1,4 +1,5 @@
 """Teste do preparo e do início opcional. O teste systemd real usa somente porta/estado temporários."""
+import json
 import os
 from pathlib import Path
 import socket
@@ -36,6 +37,48 @@ class StartupTests(unittest.TestCase):
                 with self.assertRaises(LaunchError):
                     execute("preparar", self.port)
             self.assertEqual(path.read_text(), original)
+
+    def test_visitor_opt_in_is_explicit_and_persisted_in_prepared_profile(self):
+        self.assertNotIn("CAMPUS_VISITA_LOCAL", runtime_env({}))
+        self.assertEqual(runtime_env({"CAMPUS_VISITA_LOCAL": "0"})["CAMPUS_VISITA_LOCAL"], "0")
+        with self.assertRaises(LaunchError):
+            runtime_env({"CAMPUS_VISITA_LOCAL": "sim"})
+        with patch("tools.inicio_banca.unit_info", return_value={"LoadState":"not-found"}):
+            with patch.dict(os.environ, CAMPUS_VISITA_LOCAL="1"):
+                execute("preparar", self.port)
+            execute("conferir", self.port)
+        saved = json.loads((self.root / f".banca-inicio-{self.port}.json").read_text())
+        self.assertEqual(saved["env"]["CAMPUS_VISITA_LOCAL"], "1")
+
+    def test_visit_start_reuses_registered_references_without_overwriting_them(self):
+        opts = {"local_visit": True}
+        with patch("tools.inicio_banca.unit_info", return_value={"LoadState":"not-found"}):
+            with patch.dict(os.environ, CAMPUS_LINUX_RUNTIME="gns3"):
+                execute("preparar", self.port, **opts)
+            path = self.root / f".banca-inicio-{self.port}.json"
+            original = path.read_bytes()
+            execute("preparar", self.port, **opts)
+            execute("conferir", self.port, **opts)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(json.loads(original)["env"]["CAMPUS_LINUX_RUNTIME"], "gns3")
+
+    def test_operator_profile_and_foreign_port_are_preserved_by_visit_start(self):
+        with patch("tools.inicio_banca.unit_info", return_value={"LoadState":"not-found"}):
+            execute("preparar", self.port)
+            path = self.root / f".banca-inicio-{self.port}.json"
+            original = path.read_bytes()
+            for action in ("preparar", "conferir", "garantir"):
+                with self.assertRaises(LaunchError):
+                    execute(action, self.port, local_visit=True)
+            self.assertEqual(path.read_bytes(), original)
+            with socket.socket() as other:
+                other.bind(("127.0.0.1", 0))
+                other.listen()
+                foreign_port = other.getsockname()[1]
+                with self.assertRaises(LaunchError):
+                    execute("preparar", foreign_port, local_visit=True)
+                self.assertFalse((self.root / f".banca-inicio-{foreign_port}.json").exists())
+                self.assertTrue(listeners(foreign_port))
 
     def test_another_listener_keeps_its_port_and_unit_is_never_started(self):
         with patch("tools.inicio_banca.unit_info", return_value={"LoadState":"not-found"}):
