@@ -2,6 +2,9 @@
 
 | Arquivo | O que comprova |
 | --- | --- |
+| [Console durante a aplicação](access-01-console-aplicacao.txt) | Janela coletada: sessões SSH, evento de configuração e novo prompt. |
+| [Console após a aplicação](access-01-console-pos-aplicacao.txt) | Saídas completas dos comandos enviados: hostname na running e startup, mais `show vlan id 20`. |
+| [Verificação dos backups na APP](app-verificacao-dos-backups.txt) | Saídas de `wc`, `sha256sum` e do filtro de VLANs na cópia do ACCESS-01. |
 | [antes-e-depois.md](antes-e-depois.md) | Mudanças por switch, com a origem de cada leitura. |
 | [show-running-config.txt](show-running-config.txt) | Trechos das configurações baixadas de ACCESS-01 e ACCESS-02; hostname final conferido na running e na startup pelo console. |
 | [show-vlan.txt](show-vlan.txt) | VLANs 10/20/50 retornadas pela consulta remota no ACCESS-02; VLAN 20 preservada após a divergência no ACCESS-01. |

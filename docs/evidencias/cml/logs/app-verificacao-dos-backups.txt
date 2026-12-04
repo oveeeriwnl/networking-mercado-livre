@@ -1,0 +1,18 @@
+Atlas APP · saídas da verificação dos downloads ACCESS-02 e ACCESS-01
+Transcrição das saídas de sucesso enviadas no chat; não contém os backups.
+O grep do ACCESS-01 exibiu apenas hostname e as três VLANs do desafio.
+
+1857
+8242a1e7e10b67ac7eed6ff7dec90caff80c3fce234039d344da30dd3abf4ca1  /home/cisco/Downloads/ACCESS-02_20261204T054551.292622Z_running.cfg
+/home/cisco # 
+
+Tamanho em bytes: 1960
+a7a716b0b99f52ece759e63893e971135912422916716d83e68f49f2a058ca50  /home/cisco/Downloads/ACCESS-01_20261204T060138.698854Z_running.cfg
+hostname ACCESS-01
+vlan 10
+ name VLAN_DADOS
+vlan 20
+ name VLAN_VOZ
+vlan 50
+ name VLAN_SEGURANCA
+/home/cisco #

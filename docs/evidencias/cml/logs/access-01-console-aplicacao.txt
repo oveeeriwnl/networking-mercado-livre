@@ -1,0 +1,42 @@
+Cisco IOS · ACCESS-01 / SWITCH-AUTOMATIZADO · 2026-12-04
+Janela de console enviada no chat: eventos 06:12:44–06:13:52 UTC.
+Identificador da conta e endereço de gerência foram ocultados para a publicação.
+A coleta começa com um prompt truncado; não é o log inteiro do equipamento.
+
+[início truncado na coleta] CESS-01# 
+*Dec  4 06:12:44.455: %SSH-5-SSH2_SESSION: SSH2 Session request from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:12:44.684: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: [USUARIO_DE_AUTOMACAO]] [Source: [IP_DE_GERENCIA]] [localport: 22] at 06:12:44 UTC Fri Dec 4 2026
+*Dec  4 06:12:44.684: %SSH-5-SSH2_USERAUTH: User '[USUARIO_DE_AUTOMACAO]' authentication for SSH2 Session from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+ACCESS-01# 
+*Dec  4 06:12:47.160: %SYS-6-LOGOUT: User [USUARIO_DE_AUTOMACAO] has exited tty session 2([IP_DE_GERENCIA])
+ACCESS-01# 
+*Dec  4 06:12:47.160: %SSH-5-SSH2_CLOSE: SSH2 Session from [IP_DE_GERENCIA] (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+ACCESS-01# 
+
+[linhas em branco da console omitidas]
+
+ACCESS-01 con0 is now available
+
+[linhas em branco da console omitidas]
+
+Press RETURN to get started.
+
+
+
+*Dec  4 06:13:07.573: %SYS-6-TTY_EXPIRE_TIMER: (exec timer expired, tty 0 (0.0.0.0)), user 
+*Dec  4 06:13:08.161: %SSH-5-SSH2_SESSION: SSH2 Session request from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:08.391: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: [USUARIO_DE_AUTOMACAO]] [Source: [IP_DE_GERENCIA]] [localport: 22] at 06:13:08 UTC Fri Dec 4 2026
+*Dec  4 06:13:08.391: %SSH-5-SSH2_USERAUTH: User '[USUARIO_DE_AUTOMACAO]' authentication for SSH2 Session from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:10.944: %SYS-5-CONFIG_I: Configured from console by [USUARIO_DE_AUTOMACAO] on vty0 ([IP_DE_GERENCIA])
+*Dec  4 06:13:14.386: %SYS-6-LOGOUT: User [USUARIO_DE_AUTOMACAO] has exited tty session 2([IP_DE_GERENCIA])
+*Dec  4 06:13:14.386: %SSH-5-SSH2_CLOSE: SSH2 Session from [IP_DE_GERENCIA] (tty = 0) for user '[USUARIO_DE_AUTOMACAO]' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+*Dec  4 06:13:14.601: %SSH-5-SSH2_SESSION: SSH2 Session request from [IP_DE_GERENCIA] (tty = 1) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:14.829: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: [USUARIO_DE_AUTOMACAO]] [Source: [IP_DE_GERENCIA]] [localport: 22] at 06:13:14 UTC Fri Dec 4 2026
+*Dec  4 06:13:14.829: %SSH-5-SSH2_USERAUTH: User '[USUARIO_DE_AUTOMACAO]' authentication for SSH2 Session from [IP_DE_GERENCIA] (tty = 1) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:19.528: %SSH-5-SSH2_CLOSE: SSH2 Session from [IP_DE_GERENCIA] (tty = 1) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+*Dec  4 06:13:49.417: %SSH-5-SSH2_SESSION: SSH2 Session request from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:49.649: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: [USUARIO_DE_AUTOMACAO]] [Source: [IP_DE_GERENCIA]] [localport: 22] at 06:13:49 UTC Fri Dec 4 2026
+*Dec  4 06:13:49.649: %SSH-5-SSH2_USERAUTH: User '[USUARIO_DE_AUTOMACAO]' authentication for SSH2 Session from [IP_DE_GERENCIA] (tty = 0) using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' Succeeded
+*Dec  4 06:13:52.604: %SYS-6-LOGOUT: User [USUARIO_DE_AUTOMACAO] has exited tty session 2([IP_DE_GERENCIA])
+*Dec  4 06:13:52.604: %SSH-5-SSH2_CLOSE: SSH2 Session from [IP_DE_GERENCIA] (tty = 0) for user '' using crypto cipher 'aes128-ctr', hmac 'hmac-sha2-256-etm@openssh.com' closed
+SWITCH-AUTOMATIZADO>

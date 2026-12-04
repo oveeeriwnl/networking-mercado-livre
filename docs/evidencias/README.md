@@ -13,7 +13,7 @@ O [índice Cisco IOS no CML](cml/README.md) é o ponto de partida. A sequência 
 | Criar e baixar backup | [Sequência do backup](cml/README.md#04--backup-e-download) | [Dois recibos conferidos na APP](cml/logs/backup-recibos.jsonl) |
 | Detectar divergência sem escrita | [Como o alerta é exibido (CLI simulada)](fixture/03-alerta-vlan20.jpg) | [Teste no IOS e nome confirmado pela CLI](../EVIDENCIA-ATLAS-CML.md#divergência-da-vlan-20-em-somente-validar) |
 
-O log do IOS é um **recorte sanitizado**, não uma transcrição integral. Os recibos do backup registram os tamanhos e hashes conferidos no arquivo baixado. Não incluem a configuração. O print do download não está publicado.
+A pasta inclui a [janela de console da aplicação](cml/logs/access-01-console-aplicacao.txt), as [saídas coletadas após a mudança](cml/logs/access-01-console-pos-aplicacao.txt) e a [conferência dos downloads na APP](cml/logs/app-verificacao-dos-backups.txt). O `show running-config` integral, o `show startup-config` integral e os originais dos backups não estão publicados. O download está comprovado por tamanho e SHA-256, não por print. O print do alerta da VLAN 20 é da simulação; para IOS, use o registro da execução e a releitura do console.
 
 **[Antes e depois da configuração](cml/logs/antes-e-depois.md)** · **[Arquivos de log para abrir ou baixar](cml/logs/README.md):** recortes de `show running-config`, `show startup-config`, `show vlan brief`, `show vlan id 20` e do estado inicial do SW-BOOT.
 

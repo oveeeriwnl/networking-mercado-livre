@@ -1,0 +1,26 @@
+Cisco IOS · ACCESS-01, renomeado para SWITCH-AUTOMATIZADO
+Transcrição de toda a saída enviada para os três comandos abaixo.
+As duas consultas de configuração foram filtradas no próprio switch.
+
+SWITCH-AUTOMATIZADO#show running-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+SWITCH-AUTOMATIZADO#show startup-config | include ^hostname
+hostname SWITCH-AUTOMATIZADO
+SWITCH-AUTOMATIZADO#show vlan id 20
+
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+20   VLAN_VOZ                         active    
+
+VLAN Type  SAID       MTU   Parent RingNo BridgeNo Stp  BrdgMode Trans1 Trans2
+---- ----- ---------- ----- ------ ------ -------- ---- -------- ------ ------
+20   enet  100020     1500  -      -      -        -    -        0      0   
+
+Remote SPAN VLAN
+----------------
+Disabled
+
+Primary Secondary Type              Ports
+------- --------- ----------------- ------------------------------------------
+
+SWITCH-AUTOMATIZADO#
