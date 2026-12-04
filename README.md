@@ -6,6 +6,27 @@
 
 Para repetir a Parte 1 no IOS, comece com **um IOL L2 autorizado e uma APP no CML**, fixe a chave SSH e abra o formulário no Firefox da APP. O Atlas Campus permite repetir a operação no mesmo tipo de lab com prévia e backup baixável. Para ensaiar a navegação sem a reserva, use a bancada Windows no modo fixture. [Reprodução desde o clone](docs/GUIA-BANCA-CML.md) · [Pasta de evidências: prints e logs](docs/evidencias/README.md) · [Caderno do IOS](docs/EVIDENCIA-ATLAS-CML.md) · [Checklist do PDF](docs/CHECKLIST-PDF.md)
 
+### Reproduzir a Parte 1, do lab à evidência
+
+**Ambiente de referência:** Cisco DevNet/CML 2.7.2, Cisco IOL L2 com IOS XE 17.15.1 e APP Alpine com Firefox. O formulário Flask aplica a configuração por SSH/Netmiko. O Atlas Campus demonstra o mesmo fluxo com prévia, consulta remota e download. Use um switch novo ou um estado inicial conhecido para cada trilha; se as VLANs já existirem, a prévia pode estar vazia.
+
+1. **Bash do WSL | baixar e conferir.** Clone o repositório e registre o SHA da documentação. O [guia CML](docs/GUIA-BANCA-CML.md#1-clone-limpo-e-preparação-no-windows) indica também a revisão ensaiada dos scripts de bancada.
+   ```bash
+   git clone https://github.com/oveeeriwnl/networking-mercado-livre.git atlas-campus
+   cd atlas-campus
+   git rev-parse HEAD
+   python3 -B lab/campus/campus.py check
+   ```
+   A última linha é uma checagem estática, não um teste IOS. Se falhar, primeiro confira se você está na raiz do clone.
+2. **Workbench e console IOS | montar a gerência.** Use APP, switch de gerência isolado e um IOL L2 autorizado. Siga a [topologia, o day-0 e a matrícula SSH](docs/GUIA-BANCA-CML.md#2-topologia-isolada-no-workbench). O bootstrap prepara só a gerência; não crie as VLANs do desafio pelo console. Se a leitura falhar, confira `show ip interface brief`, `show ip ssh` e a chave do host antes de mudar o portal.
+3. **Terminal e Firefox da APP | abrir o portal.** Siga a [partida do formulário clássico ou do Atlas](docs/GUIA-BANCA-CML.md#4-partida-do-atlas-e-formulário-clássico). As portas padrão são `5188` (formulário original) e `5241` (Atlas Campus), em loopback da APP. Se não abrir, confira o terminal do processo e se está usando o Firefox da própria APP. O modo fixture no Windows não serve como prova de IOS.
+4. **Console e navegador | coletar o antes e aplicar.** No mesmo switch, guarde `show version`, `show running-config` e `show vlan brief` antes da operação. No formulário, informe `SWITCH-AUTOMATIZADO`, VLAN 10 `VLAN_DADOS`, VLAN 20 `VLAN_VOZ` e VLAN 50 `VLAN_SEGURANÇA`. Use **Aplicar e validar**. No Atlas, confira o delta em **Gerar prévia** e use **Aplicar prévia**. A imagem de referência devolveu `VLAN_SEGURANCA`; registre a diferença e aceite a grafia observada explicitamente antes de prosseguir. Não altere a VLAN de gerência.
+5. **Console | provar o depois e o save.** No Atlas, depois de validar, use **Salvar configuração (NVRAM)**; no clássico, confira a confirmação de salvamento após validação positiva. No console da mesma caixa, salve a saída completa de `show running-config`, `show startup-config` e `show vlan brief` e capture o hostname novo com as três VLANs. Confirme também os nomes completos com `show vlan id 20` e `show vlan id 50`. A gravação e a releitura não provam persistência após um reinício frio.
+6. **Portal e console | testar sem escrita.** Mude só a expectativa da VLAN 20 para `VLAN_VOZ_TESTE`. Clique **Somente validar**, capture esperado × observado e confirme no console que `show vlan id 20` ainda devolve `VLAN_VOZ`. Restaure só o formulário. Ao repetir a aplicação com os valores conformes, o delta esperado é vazio.
+7. **APP | verificar o backup baixado.** No Atlas, use **Backups → Criar backup → Baixar backup**, fonte `running-config`. No terminal da APP, defina `arquivo` com o caminho do download e rode `wc -c < "$arquivo"` e `sha256sum "$arquivo"`. Compare os dois resultados com o recibo. Guarde os originais em privado; para compartilhar, crie cópias sem segredos e nunca publique as credenciais de acesso. O [índice de logs](docs/evidencias/cml/logs/README.md) explica quais saídas estão no Git.
+
+**Outra plataforma:** siga o [roteiro Cisco no GNS3](docs/GNS3-DESAFIO.md) com uma imagem autorizada para GNS3. A comprovação Cisco publicada é do CML; as coletas de GNS3 no repositório são de convidados Linux.
+
 | Critério da Parte 1 | Onde verificar |
 | --- | --- |
 | Funcionalidade e eficiência da automação com frontend | [Operação SSH](switch_ops.py) · [Testes da automação](tests/test_switch.py) |

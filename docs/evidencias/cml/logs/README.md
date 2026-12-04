@@ -13,3 +13,7 @@
 | [backup-recibos.jsonl](backup-recibos.jsonl) | Tamanho e SHA-256 verificados para os dois backups baixados na APP. |
 
 Os arquivos são recortes das saídas coletadas, não configurações completas. O SHA-256 nos recibos é do backup original, não dos recortes publicados. A [galeria](../README.md) relaciona os arquivos com os prints. Os cadernos do [Atlas Campus](../../../EVIDENCIA-ATLAS-CML.md) e do [formulário clássico](../../../EVIDENCIA-CML.md) descrevem ensaios distintos.
+
+## Arquivos completos para uma nova execução
+
+No console IOS, colete `show running-config` e `show vlan brief` antes e depois no mesmo switch, e `show startup-config` depois do salvamento. Guarde o arquivo de origem e, quando possível, seu SHA-256 em privado. Para o repositório, copie as saídas na íntegra, sem remontar linhas por screenshots. Retire valores de senhas, hashes de credenciais, chaves privadas, PSKs, comunidades SNMP e tokens, mantendo as demais linhas e marcando as substituições. Identifique caixa, horário UTC, comando e etapa. Os arquivos integrais originais do ensaio de referência não foram localizados neste repositório; os arquivos acima são as coletas publicadas e têm seu alcance indicado.
